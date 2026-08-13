@@ -325,6 +325,78 @@ with `unroll { ... }` / `runner { rollup ... }` in *SpockConfig.groovy*, which C
 rule there too.
 
 
+## SpockUseCollectionCondition Rule
+
+*Since CodeNarc 4.1.0*
+
+Comparing two `Set` coercions - `result as Set == expected as Set` - is the plain Groovy way to compare two collections
+order-independently, but the coercion on both sides is noise. Spock's collection conditions state the
+order-independent comparison directly, with less syntax: `result =~ expected` instead of `result as Set == expected as Set`.
+
+Spock has two collection conditions, and they are *not* the same:
+
+* `x =~ y` - lenient: converts both sides to a `Set` and compares them - exactly what `x as Set == y as Set` does.
+* `x ==~ y` - strict: `x` holds exactly the elements of `y`, in any order, including how often each one occurs.
+
+The violation message recommends `=~`, which preserves the semantics of the original comparison. Use `==~` instead where
+duplicates should count.
+
+This rule reports only the *syntactic* conversion forms, where the intent to compare order-independently is positively
+visible in the source: `as Set` (also `HashSet`, `LinkedHashSet`, `TreeSet` and `SortedSet`), a `(Set) x` cast,
+`toSet()` and `new HashSet(x)`. A comparison of two values that merely *are* sets, such as
+`expectedKeys == actualKeys`, is never reported - CodeNarc runs without a classpath and cannot tell a genuine `Set` from
+any other value.
+
+A violation is reported when either side of a `==` is such a conversion: `actual == expected as Set` is the same check as
+`actual =~ expected`, because `=~` converts both sides itself. The rule stays silent when
+
+* the comparison is not at the top level of a `then:`, `expect:` or `filter:` block, nor anywhere inside a `with`,
+  `verifyAll` or `verifyEach` closure - a coercion in `given:`, in a helper method, in a stub closure or nested inside
+  an `if`/`for`/`while`/`switch`/`try` statement of a block is data preparation, not a condition. Inside a
+  `with`/`verifyAll`/`verifyEach` closure the same nesting still counts, because Spock treats every statement of the
+  closure as a condition,
+* the operator is anything other than `==` - `!=`, subset checks and `containsAll` have no `=~` equivalent,
+* the `Set` conversion is only an argument, as in `assertThat(x as Set, ...)` or `foo(x as Set)`,
+* a `Set` is constructed without converting anything, as in `result == new HashSet()`.
+
+An explicit `assert result as Set == expected as Set` is reported by
+[SpockUnnecessaryAssert](#spockunnecessaryassert-rule) instead, so that no two rules report on the same line.
+
+Example of violations:
+
+```
+    class MySpec extends spock.lang.Specification {
+        def "test"() {
+            given:
+            def expected = [1, 2, 3] as Set          // no violation - data preparation, not a condition
+
+            expect:
+            result as Set == expected as Set         // violation - use result =~ expected
+            result as Set == expected                // violation - use result =~ expected
+            actual == expected as Set                // violation - use actual =~ expected
+            ((Set) result) == ((Set) expected)       // violation - use result =~ expected
+            result.toSet() == expected.toSet()       // violation - use result =~ expected
+            new HashSet(result) == new HashSet(exp)  // violation - use result =~ exp
+            result as Set == [1, 2, 3]               // violation - use result =~ [1, 2, 3]
+
+            actualKeys == expectedKeys               // no violation - no visible coercion
+            result as Set != expected as Set         // no violation - '=~' is not the inverse of '!='
+            assertThat(result as Set, notNullValue()) // no violation - the coercion is an argument
+            if (detailed) {
+                result as Set == expected as Set     // no violation - not an implicit condition
+            }
+        }
+    }
+```
+
+| Property                    | Description            | Default Value    |
+|-----------------------------|------------------------|------------------|
+| specificationClassNames     | Specifies one or more (comma-separated) class names that should be treated as Spock Specification classes. The class names may optionally contain wildcards (*,?), e.g. "*Spec". | `null` |
+| specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
+
+**NOTE:** This rule requires Spock 2.1+, which introduces the `=~` and `==~` collection conditions. If you are using an older version of Spock, disable this rule.
+
+
 ## SpockUseRestoreSystemProperties Rule
 
 *Since CodeNarc 4.1.0*
