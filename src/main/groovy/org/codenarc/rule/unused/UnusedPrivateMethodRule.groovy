@@ -60,7 +60,7 @@ class UnusedPrivateMethodRule extends AbstractSharedAstVisitorRule {
     @Override
     protected List<Violation> getViolations(AstVisitor visitor, SourceCode sourceCode) {
         def wildcardPattern = new WildcardPattern(ignoreMethodsWithAnnotationNames, false)
-        visitor.unusedPrivateMethods.each { methodName, methodNode ->
+        visitor.getUnusedPrivateMethods().each { methodName, methodNode ->
             if (!methodNode.annotations.any { wildcardPattern.matches(it.classNode.name) }) {
                 visitor.addViolation(methodNode, "The method $methodName is not used within ${sourceCode.name ?: 'the class'}")
             }
@@ -100,6 +100,10 @@ class UnusedPrivateMethodAstVisitor extends AbstractAstVisitor<UnusedPrivateMeth
             acc
         }
         this.unusedPrivateMethods = unusedPrivateMethods
+    }
+
+    Map<String, MethodNode> getUnusedPrivateMethods() {
+        return unusedPrivateMethods
     }
 
     @Override
