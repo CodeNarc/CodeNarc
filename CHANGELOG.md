@@ -16,6 +16,7 @@ Updated/Enhanced Rules and Bug Fixes
 - #872: **NoScriptBindings** rule: Fix false positive violation when reassigning a method/closure parameter. ([Thanos Tsiamis](https://github.com/ThanosTsiamis))
 - #879: **VolatileArrayField** and **UnsafeArrayDeclaration** rules: Fix to also detect primitive array fields (e.g. `int[]`). `InferenceUtil.getFieldType()` did not recognize primitive arrays as arrays.
 - #873: Fix `RuleSetUtil` to use its own classloader, rather than rely on `getClass().classLoader`, because that behavior changed in Groovy 6 when called within a closure.
+- #875: **UnusedPrivateMethod** rule: Fix intermittent `IllegalAccessException`.
 
 Build, Infrastructure and Tests
 - #873: Support for Groovy 6.x.

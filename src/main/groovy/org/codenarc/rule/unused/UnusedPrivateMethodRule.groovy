@@ -102,7 +102,7 @@ class UnusedPrivateMethodAstVisitor extends AbstractAstVisitor<UnusedPrivateMeth
         this.unusedPrivateMethods = unusedPrivateMethods
     }
 
-    Map<String, MethodNode> getUnusedPrivateMethods() {
+    protected Map<String, MethodNode> getUnusedPrivateMethods() {
         return unusedPrivateMethods
     }
 
