@@ -15,7 +15,6 @@
  */
 package org.codenarc.source
 
-import groovy.grape.GrabAnnotationTransformation
 import org.codehaus.groovy.control.Phases
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -24,8 +23,9 @@ import org.codehaus.groovy.ast.ModuleNode
 import org.codehaus.groovy.ast.expr.MethodCallExpression
 import org.codehaus.groovy.control.CompilationFailedException
 import org.codehaus.groovy.control.CompilationUnit
+import org.codehaus.groovy.control.CompilerConfiguration
+import org.codehaus.groovy.control.ErrorCollector
 import org.codehaus.groovy.control.SourceUnit
-import org.codehaus.groovy.transform.ASTTransformation
 import org.codenarc.analyzer.SuppressionAnalyzer
 
 /**
@@ -39,6 +39,7 @@ abstract class AbstractSourceCode implements SourceCode {
 
     static final Logger LOG = LoggerFactory.getLogger(AbstractSourceCode)
     static final String SEPARATOR_PROP = 'file.separator'
+    private static final String GRAB_TRANSFORMATION = 'groovy.grape.GrabAnnotationTransformation'
     private ModuleNode ast
     private List lines
     private boolean astParsed = false
@@ -90,12 +91,12 @@ abstract class AbstractSourceCode implements SourceCode {
     private void init() {
         synchronized (initLock) {
             if (!astParsed) {
-                SourceUnit unit = SourceUnit.create('None', getText())
+                CompilerConfiguration config = createCompilerConfiguration()
+                SourceUnit unit = new SourceUnit('None', getText(), config, null, new ErrorCollector(config))
                 GroovyClassLoader transformLoader = new GroovyClassLoader(getClass().classLoader)
-                CompilationUnit compUnit = new CompilationUnit(null, null, null, transformLoader)
+                CompilationUnit compUnit = new CompilationUnit(config, null, null, transformLoader)
                 compUnit.addSource(unit)
                 try {
-                    removeGrabTransformation(compUnit)
                     compUnit.compile(getAstCompilerPhase())
                     ast = unit.getAST()
                 }
@@ -136,15 +137,16 @@ abstract class AbstractSourceCode implements SourceCode {
         methodCallExpressions.asImmutable()
     }
 
-    private void removeGrabTransformation(CompilationUnit compUnit) {
-        compUnit.phaseOperations?.each { List xforms ->
-            xforms?.removeAll { entry ->
-                entry.getClass().declaredFields.any {
-                    it.name == 'val$instance' &&
-                            it.type == ASTTransformation
-                } && entry.val$instance instanceof GrabAnnotationTransformation
-            }
-        }
+    /**
+     * Create the CompilerConfiguration used to parse the source code. Disable the @Grab global
+     * AST transformation so that parsing never attempts to resolve/download dependencies.
+     * Use tolerance of 1, consistent with SourceUnit.create(String, String).
+     */
+    private static CompilerConfiguration createCompilerConfiguration() {
+        CompilerConfiguration config = new CompilerConfiguration()
+        config.tolerance = 1
+        config.disabledGlobalASTTransformations = [GRAB_TRANSFORMATION] as Set
+        return config
     }
 
     /**

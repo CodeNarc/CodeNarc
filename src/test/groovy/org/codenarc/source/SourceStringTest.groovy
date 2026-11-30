@@ -133,6 +133,19 @@ class SourceStringTest extends AbstractTestCase {
     }
 
     @Test
+    void testGetAst_GrabAnnotation_IsNotResolved() {
+        final NEW_SOURCE = '''
+            @Grab('no.such.group:no-such-artifact:9.9.9')
+            import some.other.pkg.Processor
+            class MyClass { }
+        '''
+        sourceString = new SourceString(NEW_SOURCE)
+        def ast = sourceString.ast
+        assert ast
+        assert ast.classes*.name == ['MyClass']
+    }
+
+    @Test
     void testGetAst_CompilerErrorInSource() {
         final NEW_SOURCE = '''
             class MyClass {

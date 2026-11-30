@@ -17,6 +17,7 @@ Updated/Enhanced Rules and Bug Fixes
 - #879: **VolatileArrayField** and **UnsafeArrayDeclaration** rules: Fix to also detect primitive array fields (e.g. `int[]`). `InferenceUtil.getFieldType()` did not recognize primitive arrays as arrays.
 - #873: Fix `RuleSetUtil` to use its own classloader, rather than rely on `getClass().classLoader`, because that behavior changed in Groovy 6 when called within a closure.
 - #875: **UnusedPrivateMethod** rule: Fix intermittent `IllegalAccessException`.
+- #875: `AbstractSourceCode`: Fix intermittent `IllegalAccessException` when parsing source files. Removed the now unnecessary call to the private `CompilationUnit.phaseOperations` field. Also fixed bug that files using @Grab used to be skipped without any error.
 
 Build, Infrastructure and Tests
 - #873: Support for Groovy 6.x.
