@@ -29,6 +29,8 @@ def gmetricsVersion = '3.0.0'
 def apacheGroovy4Version = '4.0.24'
 def gmetricsGroovy4Version = '2.1.0'
 def groovy4ArtifactName = 'CodeNarc-Groovy4'
+def apacheGroovy6Version = '6.0.1'
+def groovy6JavaVersion = 17     // Groovy 6 requires Java 17+
 def slf4jVersion = '1.7.35'
 def junitVersion = "5.8.2"
 
@@ -49,11 +51,32 @@ sourceSets {
         compileClasspath += sourceSets.groovy4.output
         runtimeClasspath += sourceSets.groovy4.output
     }
+    // Groovy 6: build and test only (no published artifact)
+    groovy6 {
+        java { srcDirs = [] }
+        groovy { srcDirs = ['src/main/groovy', 'src/main/java'] }
+        resources { srcDirs = ['src/main/resources'] }
+    }
+    groovy6Test {
+        java { srcDirs = [] }
+        groovy { srcDirs = ['src/test/groovy'] }
+        resources { srcDirs = ['src/test/resources'] }
+        compileClasspath += sourceSets.groovy6.output
+        runtimeClasspath += sourceSets.groovy6.output
+    }
 }
 
 configurations {
     groovy4TestImplementation.extendsFrom groovy4Implementation
     groovy4TestRuntimeOnly.extendsFrom groovy4RuntimeOnly
+
+    groovy6TestImplementation.extendsFrom groovy6Implementation
+    groovy6TestRuntimeOnly.extendsFrom groovy6RuntimeOnly
+
+    // The project toolchain is Java 11, but Groovy 6 jars declare a Java 17 minimum
+    [groovy6CompileClasspath, groovy6RuntimeClasspath, groovy6TestCompileClasspath, groovy6TestRuntimeClasspath].each { conf ->
+        conf.attributes { attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, groovy6JavaVersion) }
+    }
 }
 
 dependencies {
@@ -102,6 +125,27 @@ dependencies {
     groovy4TestImplementation "org.slf4j:slf4j-simple:$slf4jVersion"
     groovy4TestImplementation 'commons-cli:commons-cli:1.4'
     groovy4TestImplementation 'com.github.stefanbirkner:system-rules:1.16.1'
+
+    groovy6Implementation "org.apache.groovy:groovy:$apacheGroovy6Version"
+    groovy6Implementation "org.apache.groovy:groovy-xml:$apacheGroovy6Version"
+    groovy6Implementation "org.apache.groovy:groovy-groovydoc:$apacheGroovy6Version"
+    groovy6Implementation "org.apache.groovy:groovy-json:$apacheGroovy6Version"
+    groovy6Implementation "org.apache.groovy:groovy-ant:$apacheGroovy6Version"
+    groovy6Implementation "org.apache.groovy:groovy-templates:$apacheGroovy6Version"
+
+    groovy6Implementation "org.slf4j:slf4j-api:$slf4jVersion"
+    groovy6Implementation("org.gmetrics:GMetrics:$gmetricsVersion") {
+        transitive = false
+    }
+
+    groovy6CompileOnly("org.junit.jupiter:junit-jupiter-engine:${junitVersion}")
+
+    groovy6TestImplementation("org.junit.jupiter:junit-jupiter-engine:${junitVersion}")
+    groovy6TestImplementation("org.junit.jupiter:junit-jupiter-params:${junitVersion}")
+    groovy6TestRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    groovy6TestImplementation "org.slf4j:slf4j-simple:$slf4jVersion"
+    groovy6TestImplementation 'commons-cli:commons-cli:1.4'
+    groovy6TestImplementation 'com.github.stefanbirkner:system-rules:1.16.1'
 }
 
 tasks.named('compileGroovy4Java') {
@@ -129,7 +173,33 @@ def groovy4Test = tasks.register('groovy4Test', Test) {
     // paths under target/; keep the two test tasks from ever racing on those files.
     mustRunAfter(tasks.named('test'))
 }
-tasks.named('check') { dependsOn(groovy4Test) }
+
+['compileGroovy6Java', 'compileGroovy6TestJava'].each { taskName ->
+    tasks.named(taskName, JavaCompile) {
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(groovy6JavaVersion) }
+        sourceCompatibility = "$groovy6JavaVersion"
+        targetCompatibility = "$groovy6JavaVersion"
+    }
+}
+['compileGroovy6Groovy', 'compileGroovy6TestGroovy'].each { taskName ->
+    tasks.named(taskName, GroovyCompile) {
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(groovy6JavaVersion) }
+        sourceCompatibility = "$groovy6JavaVersion"
+        targetCompatibility = "$groovy6JavaVersion"
+    }
+}
+
+def groovy6Test = tasks.register('groovy6Test', Test) {
+    testClassesDirs = sourceSets.groovy6Test.output.classesDirs
+    classpath = sourceSets.groovy6Test.runtimeClasspath
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(groovy6JavaVersion) }
+    useJUnitPlatform()
+    maxParallelForks = 2
+    jvmArgs '-Duser.language=en -Duser.country=US'
+    // See groovy4Test: avoid racing on hardcoded target/ report paths
+    mustRunAfter(tasks.named('test'), groovy4Test)
+}
+tasks.named('check') { dependsOn(groovy4Test, groovy6Test) }
 
 // Regenerates codenarc-base-rules.properties, the two rule index pages and the two starter rule sets.
 // Those files are generated - never hand-edit them; run this task to refresh them.
