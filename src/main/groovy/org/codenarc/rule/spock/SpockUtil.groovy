@@ -199,11 +199,23 @@ class SpockUtil {
         if (node == null) {
             return false
         }
-        if (hasAnnotation(node, simpleName)) {
-            return true
-        }
-        ModuleNode module = node.declaringClass?.module
-        ClassNode currentClass = node.declaringClass
+        return hasAnnotation(node, simpleName) || hasAnnotationOnClass(node.declaringClass, simpleName)
+    }
+
+    /**
+     * Return true if the class, or any of its superclasses <em>declared in the same source file</em>,
+     * carries the annotation.
+     *
+     * CodeNarc runs without a classpath, so a superclass that lives in another file cannot be
+     * resolved and is therefore not inspected. Absence of evidence must not produce a violation.
+     *
+     * @param classNode - the class, may be null
+     * @param simpleName - the annotation name without its package, e.g. 'Stepwise'
+     * @return true if the annotation was found on the class or on a resolvable superclass
+     */
+    static boolean hasAnnotationOnClass(ClassNode classNode, String simpleName) {
+        ModuleNode module = classNode?.module
+        ClassNode currentClass = classNode
         Set<String> visitedClassNames = [] as Set
         while (currentClass != null && visitedClassNames.add(currentClass.name)) {
             if (hasAnnotation(currentClass, simpleName)) {

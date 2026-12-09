@@ -337,8 +337,15 @@ diagnose.
 Spock ships `@RestoreSystemProperties` for exactly this: it snapshots the system properties before and restores
 them after the annotated feature - or, applied to the class, around every feature. This rule reports a mutation of
 the system properties in a Spock specification - in a feature method, a fixture method or a helper method alike -
-when neither the enclosing method, nor the specification class, nor a superclass declared in the same source file
-carries that annotation.
+when neither the enclosing feature method, nor the specification class, nor a superclass declared in the same source
+file carries that annotation. Spock ignores the annotation on a helper method and rejects it on a fixture method, so
+it does not count there.
+
+The annotation only wraps the iterations of a feature, which include `setup()` and `cleanup()`. Spock runs
+`setupSpec()`, `cleanupSpec()`, `@Shared` field initializers, and the constructor and instance field initializers of
+the specification outside of those iterations, so the annotation restores nothing they change. A mutation in
+`setupSpec()`, `cleanupSpec()` or a constructor is therefore reported regardless of any annotation; move it into
+`setup()` / `cleanup()` or into the feature itself, and annotate the feature or the class.
 
 Reported mutations, all of which have to name the receiver `System` or `java.lang.System`:
 
@@ -347,12 +354,14 @@ Reported mutations, all of which have to name the receiver `System` or `java.lan
   `System.properties['foo'] = 'bar'`, `System.properties.foo = 'bar'` or `System.properties = props`,
 * a mutating call on `System.properties` / `System.getProperties()`, i.e. `setProperty`, `put`, `putAll`,
   `putIfAbsent`, `remove`, `clear`, `replace`, `replaceAll`, `merge`, `compute`, `computeIfAbsent`,
-  `computeIfPresent`, `load` or `loadFromXML`.
+  `computeIfPresent`, `load`, `loadFromXML`, `putAt` or `leftShift`, including `System.properties << [foo: 'bar']`.
 
 The rule reports only positively identified mutations, so it stays silent for reads (`System.getProperty('x')`,
 `System.properties['x']`, `System.getenv(..)`), for anything that is not spelled out on `System` (a local alias such
-as `def props = System.properties; props.put(..)`, or an unrelated object that happens to have a `properties`
-property), and for a mutation outside any method, such as a field initializer.
+as `def props = System.properties; props.put(..)`, a call with an implicit receiver such as
+`System.properties.with { put(..) }`, or an unrelated object that happens to have a `properties` property), and for a
+mutation outside any method, such as a field initializer - even though, as described above, no annotation restores
+what a field initializer changes.
 
 CodeNarc runs without a classpath, so a base specification declared in *another* file cannot be resolved and its
 `@RestoreSystemProperties` cannot be seen; a subclass of such a base specification is reported. Suppress those with

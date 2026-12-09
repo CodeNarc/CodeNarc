@@ -15,6 +15,8 @@
  */
 package org.codenarc.rule.spock
 
+import org.codehaus.groovy.ast.ConstructorNode
+import org.codehaus.groovy.ast.MethodNode
 import org.codehaus.groovy.ast.expr.BinaryExpression
 import org.codehaus.groovy.ast.expr.ClassExpression
 import org.codehaus.groovy.ast.expr.Expression
@@ -33,8 +35,12 @@ import org.codehaus.groovy.syntax.Types
  * Spock ships <code>@RestoreSystemProperties</code> for exactly this: it snapshots the system
  * properties before and restores them after the annotated feature - or, on the class, around every
  * feature. This rule reports a mutation of <code>System.properties</code> in a Spock specification
- * when neither the enclosing method, nor the specification class, nor a superclass declared in the
- * same source file carries that annotation.
+ * when neither the enclosing feature method, nor the specification class, nor a superclass declared
+ * in the same source file carries that annotation.
+ *
+ * The annotation only wraps the iterations of a feature, including <code>setup()</code> and
+ * <code>cleanup()</code>. A mutation in <code>setupSpec()</code>, <code>cleanupSpec()</code> or a
+ * constructor runs outside of that and is reported regardless of any annotation.
  *
  * Only positively identified mutations of <code>System</code> are reported: the receiver has to be
  * spelled <code>System</code> or <code>java.lang.System</code>, because CodeNarc runs without a
@@ -63,8 +69,11 @@ class SpockUseRestoreSystemPropertiesAstVisitor extends AbstractSpockAstVisitor<
     /** Mutating methods of the Properties object returned by System.getProperties() */
     private static final List<String> PROPERTIES_MUTATING_METHODS = [
         'setProperty', 'put', 'putAll', 'putIfAbsent', 'remove', 'clear', 'replace', 'replaceAll',
-        'merge', 'compute', 'computeIfAbsent', 'computeIfPresent', 'load', 'loadFromXML',
+        'merge', 'compute', 'computeIfAbsent', 'computeIfPresent', 'load', 'loadFromXML', 'putAt', 'leftShift',
     ]
+
+    /** Fixture methods that run outside the feature iterations the annotation wraps */
+    private static final List<String> UNRESTORED_FIXTURE_METHODS = ['setupSpec', 'cleanupSpec']
 
     @Override
     void visitMethodCallExpression(MethodCallExpression call) {
@@ -83,22 +92,49 @@ class SpockUseRestoreSystemPropertiesAstVisitor extends AbstractSpockAstVisitor<
     @Override
     void visitBinaryExpression(BinaryExpression expression) {
         super.visitBinaryExpression(expression)
-        if (!isAssignment(expression)) {
-            return
-        }
         Expression target = expression.leftExpression
-        if (isSystemPropertiesTarget(target)) {
+        if (isAssignment(expression) && isSystemPropertiesTarget(target)) {
             addMutationViolation(expression, describeTarget(target))
+        } else if (expression.operation.type == Types.LEFT_SHIFT && isSystemProperties(target)) {
+            // System.properties << [foo: 'bar']
+            addMutationViolation(expression, "${describe(target)} <<")
         }
     }
 
     private void addMutationViolation(Expression expression, String description) {
-        // Only mutations inside a method of the specification are reported; a mutation elsewhere
-        // (e.g. a field initializer) has no enclosing method to check the annotation against
-        if (currentMethod == null || SpockUtil.hasAnnotationOnMethodOrClass(currentMethod, ANNOTATION_NAME)) {
+        // The base visitor tracks no method outside a Specification, so currentMethod is null there as
+        // well as in a field initializer, which has no enclosing method to check the annotation against
+        MethodNode method = currentMethod
+        if (method == null) {
             return
         }
-        addViolation(expression, "${description} mutates global state; annotate the feature or class with @${ANNOTATION_NAME}")
+        String unrestoredLocation = unrestoredLocation(method)
+        if (unrestoredLocation) {
+            addViolation(expression, "${description} in ${unrestoredLocation} mutates global state that @${ANNOTATION_NAME} " +
+                'does not restore; move it into setup() / cleanup() or the feature and annotate the feature or class')
+        } else if (!isRestored(method)) {
+            addViolation(expression, "${description} mutates global state; annotate the feature or class with @${ANNOTATION_NAME}")
+        }
+    }
+
+    /**
+     * @return a description of the method if it runs outside of the feature iterations that
+     *         the annotation wraps, so that no annotation restores what it changes; null otherwise
+     */
+    private static String unrestoredLocation(MethodNode method) {
+        if (method instanceof ConstructorNode) {
+            return 'a constructor'
+        }
+        return SpockUtil.isFixtureMethod(method) && method.name in UNRESTORED_FIXTURE_METHODS ? "${method.name}()" : null
+    }
+
+    /**
+     * Spock honours the annotation on a feature method and on the specification class. On a fixture or
+     * helper method it has no effect, so it does not count there.
+     */
+    private boolean isRestored(MethodNode method) {
+        return (inFeatureMethod && SpockUtil.hasAnnotation(method, ANNOTATION_NAME)) ||
+            SpockUtil.hasAnnotationOnClass(method.declaringClass, ANNOTATION_NAME)
     }
 
     private static boolean isAssignment(BinaryExpression expression) {

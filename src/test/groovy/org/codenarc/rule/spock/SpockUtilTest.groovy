@@ -98,6 +98,14 @@ class SpockUtilTest extends AbstractTestCase {
     }
 
     @Test
+    void hasAnnotationOnClass_ClassAndSuperclassAnnotations_AreDetected() {
+        assert SpockUtil.hasAnnotationOnClass(method(ANNOTATED_SOURCE, 'MySpec', 'plain feature').declaringClass, 'Stepwise')
+        assert !SpockUtil.hasAnnotationOnClass(method(ANNOTATED_SOURCE, 'MySpec', 'annotated feature').declaringClass, 'IgnoreRest')
+        assert !SpockUtil.hasAnnotationOnClass(method(ANNOTATED_SOURCE, 'UnrelatedSpec', 'plain feature').declaringClass, 'Stepwise')
+        assert !SpockUtil.hasAnnotationOnClass(null, 'Stepwise')
+    }
+
+    @Test
     void hasAnnotationOnMethodOrClass_SuperclassInAnotherSourceUnit_False() {
         // The superclass cannot be resolved without a classpath, so absence of evidence must stay silent
         assert !SpockUtil.hasAnnotationOnMethodOrClass(method(ANNOTATED_SOURCE, 'UnrelatedSpec', 'plain feature'), 'Stepwise')
