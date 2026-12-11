@@ -22,6 +22,7 @@ Updated/Enhanced Rules and Bug Fixes
 
 Build, Infrastructure and Tests
 - #873: Support for Groovy 6.x. Add `groovy6`/`groovy6Test` source sets and a `groovy6Test` task (run as part of `check`) that builds and runs all tests against Groovy 6 (requires a Java 17 toolchain).
+- #881: The Groovy 4-compatible variant (`CodeNarc-Groovy4`) now depends on GMetrics 3.0.0 (`org.gmetrics:GMetrics`), the same as the default artifact, instead of `org.gmetrics:GMetrics-Groovy4:2.1.0`.
 - #837: Add a `generateAll` Gradle task that runs `org.codenarc.tool.GenerateAll`, so the generated rule properties file, rule index pages and starter rule sets can be regenerated from the build. ([Leonard Brünings](https://github.com/leonard84))
 - #837: `GenerateUtil`: Add `RULES_EXCLUDED_FROM_GENERATED_FILES`, the central list of the rules that the generated files must not list for a rule set, so a rule that has moved to another rule set is listed once, under its new rule set. ([Leonard Brünings](https://github.com/leonard84))
 - #869: Add `AbstractSpockRule` and `AbstractSpockAstVisitor` as the shared base classes of the **spock** rule set. They hold the `specificationSuperclassNames` / `specificationClassNames` configuration, skip classes that are not Spock specifications, and track the current Spock block label, the nesting depth, the kind of the current method and the enclosing `with`/`verifyAll`/`verifyEach` closure. ([Leonard Brünings](https://github.com/leonard84))

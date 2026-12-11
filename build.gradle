@@ -27,7 +27,6 @@ repositories {
 def groovyVersion = '5.0.3'
 def gmetricsVersion = '3.0.0'
 def apacheGroovy4Version = '4.0.24'
-def gmetricsGroovy4Version = '2.1.0'
 def groovy4ArtifactName = 'CodeNarc-Groovy4'
 def apacheGroovy6Version = '6.0.1'
 def groovy6JavaVersion = 17     // Groovy 6 requires Java 17+
@@ -112,7 +111,7 @@ dependencies {
     groovy4Implementation "org.apache.groovy:groovy-templates:$apacheGroovy4Version"
 
     groovy4Implementation "org.slf4j:slf4j-api:$slf4jVersion"
-    groovy4Implementation("org.gmetrics:GMetrics-Groovy4:$gmetricsGroovy4Version") {
+    groovy4Implementation("org.gmetrics:GMetrics:$gmetricsVersion") {
         transitive = false
     }
 
