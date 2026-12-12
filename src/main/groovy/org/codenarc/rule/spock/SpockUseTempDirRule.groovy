@@ -86,21 +86,12 @@ class SpockUseTempDirAstVisitor extends AbstractSpockAstVisitor<SpockUseTempDirR
      */
     private static final Set<String> VARARGS_RECEIVERS = ['Files'].toSet().asImmutable()
 
-    private boolean specification = false
-
     @Override
     protected void visitClassEx(ClassNode node) {
         super.visitClassEx(node)
-        specification = SpockUtil.isSpockSpecification(node, rule.specificationSuperclassNames, rule.specificationClassNames)
-        if (specification) {
+        if (inSpecification) {
             checkTemporaryFolderRuleFields(node)
         }
-    }
-
-    @Override
-    protected void visitClassComplete(ClassNode node) {
-        super.visitClassComplete(node)
-        specification = false
     }
 
     @Override
@@ -147,13 +138,13 @@ class SpockUseTempDirAstVisitor extends AbstractSpockAstVisitor<SpockUseTempDirR
     //--------------------------------------------------------------------------
 
     private void checkAdHocCreationCall(MethodCallExpression call) {
-        if (!specification || !rule.checkAdHocCreation || !isFirstVisit(call)) {
+        if (!inSpecification || !rule.checkAdHocCreation || !isFirstVisit(call)) {
             return
         }
+        String receiver = receiverName(call.objectExpression)
         // get() rather than the subscript operator: both keys are identifiers written in the analysed
         // source, and for a String key that happens to name a JavaBean property of Map - 'metaClass',
         // 'properties' - the subscript operator returns that bean property instead of the entry
-        String receiver = receiverName(call.objectExpression)
         Map<String, Integer> methods = DEFAULT_TEMP_DIR_METHODS.get(receiver)
         if (methods == null) {
             return
@@ -169,11 +160,11 @@ class SpockUseTempDirAstVisitor extends AbstractSpockAstVisitor<SpockUseTempDirR
         if (arguments.size() > maxArgumentCount && !(receiver in VARARGS_RECEIVERS && isStringLiteral(arguments[0]))) {
             return
         }
-        addViolation(call, "'${receiver}.${methodName}()' is never cleaned up - use a '@TempDir' field")
+        addViolation(call, "'${receiver}.${methodName}()' is not cleaned up automatically - use a '@TempDir' field")
     }
 
     private void checkFileUnderTmpDirProperty(ConstructorCallExpression call) {
-        if (!specification || !rule.checkAdHocCreation || !isFirstVisit(call)) {
+        if (!inSpecification || !rule.checkAdHocCreation || !isFirstVisit(call)) {
             return
         }
         if (call.type?.nameWithoutPackage != 'File') {
@@ -182,7 +173,7 @@ class SpockUseTempDirAstVisitor extends AbstractSpockAstVisitor<SpockUseTempDirR
         if (!AstUtil.getMethodArguments(call).any { referencesTmpDirProperty(it) }) {
             return
         }
-        addViolation(call, "Creating a file under 'java.io.tmpdir' is never cleaned up - use a '@TempDir' field")
+        addViolation(call, "Creating a file under 'java.io.tmpdir' is not cleaned up automatically - use a '@TempDir' field")
     }
 
     private static boolean referencesTmpDirProperty(Expression expression) {

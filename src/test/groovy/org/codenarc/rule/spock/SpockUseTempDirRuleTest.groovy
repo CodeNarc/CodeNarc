@@ -243,6 +243,42 @@ class SpockUseTempDirRuleTest extends AbstractRuleTestCase<SpockUseTempDirRule> 
     }
 
     @Test
+    void adHocCreationInStaticFieldInitializer_SingleViolation() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                static final Path DIR = Files.createTempDirectory('x')
+
+                def "feature"() {
+                    expect:
+                    DIR != null
+                }
+            }
+        '''.stripIndent()
+        assertSingleViolation(SOURCE, 3, "static final Path DIR = Files.createTempDirectory('x')",
+            adHocViolationMessage('Files.createTempDirectory()'))
+    }
+
+    @Test
+    void adHocCreationInsideClosures_Violations() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    def dirs = (1..2).collect { File.createTempDir() }
+                    def newFile = { String name -> new File(System.getProperty('java.io.tmpdir'), name) }
+
+                    expect:
+                    dirs.every { it.directory }
+                    newFile('x') != null
+                }
+            }
+        '''.stripIndent()
+        assertViolations(SOURCE,
+            [line: 5, source: 'def dirs = (1..2).collect { File.createTempDir() }', message: adHocViolationMessage('File.createTempDir()')],
+            [line: 6, source: "def newFile = { String name -> new File(System.getProperty('java.io.tmpdir'), name) }", message: TMP_DIR_MESSAGE])
+    }
+
+    @Test
     void adHocCreationInSetupMethod_SingleViolation() {
         final SOURCE = '''
             class MySpec extends spock.lang.Specification {
@@ -692,13 +728,13 @@ class SpockUseTempDirRuleTest extends AbstractRuleTestCase<SpockUseTempDirRule> 
     }
 
     private static final String TMP_DIR_MESSAGE =
-        "Creating a file under 'java.io.tmpdir' is never cleaned up - use a '@TempDir' field"
+        "Creating a file under 'java.io.tmpdir' is not cleaned up automatically - use a '@TempDir' field"
 
     private static String ruleViolationMessage(String annotationName) {
         "'@${annotationName} TemporaryFolder' is a JUnit 4 carry-over - use Spock's '@TempDir'"
     }
 
     private static String adHocViolationMessage(String describedCall) {
-        "'${describedCall}' is never cleaned up - use a '@TempDir' field"
+        "'${describedCall}' is not cleaned up automatically - use a '@TempDir' field"
     }
 }

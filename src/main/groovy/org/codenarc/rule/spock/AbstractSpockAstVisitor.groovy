@@ -76,6 +76,14 @@ abstract class AbstractSpockAstVisitor<R extends AbstractSpockRule> extends Abst
     //--------------------------------------------------------------------------
 
     /**
+     * @return true while visiting a class that is a Spock Specification, as configured by the rule's
+     *         <code>specificationClassNames</code> and <code>specificationSuperclassNames</code>
+     */
+    protected boolean isInSpecification() {
+        spockSpecification
+    }
+
+    /**
      * @return the last Spock block label seen at nesting depth 0 within the current method, or null
      *         if no labelled block has been entered yet. Note that <code>and:</code> is deliberately
      *         not a Spock label - it does not start a new block.

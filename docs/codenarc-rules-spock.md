@@ -449,9 +449,9 @@ Example of violations:
 
         def "test"() {
             given:
-            def a = File.createTempDir()                        // violation - never cleaned up
-            def b = Files.createTempDirectory('x')              // violation - never cleaned up
-            def c = new File(System.getProperty('java.io.tmpdir'), 'x')  // violation - never cleaned up
+            def a = File.createTempDir()                        // violation - not cleaned up automatically
+            def b = Files.createTempDirectory('x')              // violation - not cleaned up automatically
+            def c = new File(System.getProperty('java.io.tmpdir'), 'x')  // violation - not cleaned up automatically
             def d = new File(tempDir, 'sub')                    // no violation - inside the '@TempDir'
             def e = Files.createTempFile(tempDir.toPath(), 'a', 'b')     // no violation - inside the '@TempDir'
 
