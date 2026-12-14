@@ -25,7 +25,7 @@ repositories {
 }
 
 def groovyVersion = '5.0.3'
-def gmetricsVersion = '3.0.0'
+def gmetricsVersion = '3.1.0'
 def apacheGroovy4Version = '4.0.24'
 def groovy4ArtifactName = 'CodeNarc-Groovy4'
 def apacheGroovy6Version = '6.0.1'
