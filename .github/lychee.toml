@@ -1,0 +1,25 @@
+# Configuration for the lychee link checker, used by .github/workflows/check-for-broken-links.yml
+# See https://lychee.cli.rs/usage/config/
+
+max_retries = 5
+retry_wait_time = 5
+timeout = 30
+max_concurrency = 16
+
+# Present a browser-like User-Agent; some sites reject obvious bots outright
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+
+# Treat "429 Too Many Requests" as OK: rate limiting is not a broken link
+accept = ["200..=299", "429"]
+
+# Sites that work in a browser but cannot be verified by an automated checker
+exclude = [
+    # Cloudflare JavaScript challenge ("Just a moment...") returns 403 to all non-browser clients
+    '^https?://(www\.)?stackoverflow\.com/',
+    # Azure/IIS returns 403 to all non-browser clients
+    '^https?://sarifweb\.azurewebsites\.net',
+    # Server omits its intermediate TLS certificate; browsers recover, rustls/OpenSSL clients do not
+    '^https?://(www\.)?klocwork\.com/',
+    # Returns 403 to lychee (but not to browsers or curl)
+    '^https?://sourceforge\.net/',
+]

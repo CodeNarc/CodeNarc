@@ -1,24 +1,40 @@
 name: Check for broken links
 on:
   workflow_dispatch: # allow manual trigger
-  push:
-    branches:
-      - main
   #schedule:
     # run daily at 4 am
     # * is a special character in YAML so you have to quote this string
     # - cron:  '0 4 * * *'
 jobs:
-  crawl_for_broken_links:
+  check_for_broken_links:
     runs-on: ubuntu-latest
-    name: Broken-Links-Crawler
+    name: Check links with lychee
     steps:
-      - name: Checking links
-        uses: ScholliYT/Broken-Links-Crawler-Action@v3
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # lychee does not crawl, so list every published page of https://codenarc.org/ (one per docs/*.md).
+      # Skip (with a warning) any page not yet published, e.g. docs added since the last site deploy.
+      - name: List published documentation pages
+        id: pages
+        run: |
+          urls=""
+          for f in docs/*.md; do
+            name=$(basename "$f" .md)
+            if [ "$name" = "index" ]; then url="https://codenarc.org/"; else url="https://codenarc.org/$name.html"; fi
+            status=$(curl -s -o /dev/null -w '%{http_code}' "$url")
+            if [ "$status" = "200" ]; then
+              echo "$url"
+              urls="$urls $url"
+            else
+              echo "::warning::Skipping $url (HTTP $status): not published yet?"
+            fi
+          done
+          echo "urls=$urls" >> "$GITHUB_OUTPUT"
+
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2
         with:
-          website_url: 'https://codenarc.org/'
-          exclude_url_prefix: 'mailto:'
-          verbose: 'true'
-          max_retry_time: 30
-          max_retries: 5
-          max_depth: 3
+          args: --config .github/lychee.toml --verbose --no-progress ${{ steps.pages.outputs.urls }}
+          fail: true
+          jobSummary: true

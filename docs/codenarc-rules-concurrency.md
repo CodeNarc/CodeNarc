@@ -945,7 +945,7 @@ Checks for code that calls `notify()` rather than `notifyAll()`. Java monitors a
 for multiple conditions. Calling `notify()` only wakes up one thread, meaning that the awakened
 thread might not be the one waiting for the condition that the caller just satisfied.
 
-Also see [**Java_Concurrency_in_Practice**](http://www.javaconcurrencyinpractice.com/), Brian Goetz, p 303.
+Also see [**Java_Concurrency_in_Practice**](https://jcip.net/), Brian Goetz, p 303.
 
 
 ## VolatileArrayField Rule

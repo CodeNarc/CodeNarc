@@ -172,7 +172,7 @@ members within other classes).
 
 Known limitations:
   * Does not recognize parameter references within an inner class. See
-    [CodeNarc bug #3155974](https://sourceforge.net/tracker/index.php?func=detail&aid=3155974&group_id=250145&atid=1126573).
+    [CodeNarc bug #3155974](https://sourceforge.net/p/codenarc/bugs/27/).
   * Does not recognize parameter references when parameter name is a GString (e.g. `println "${parameterName}"`)
   * You can specify an ignore list using the 'ignoreRegex' property. By default, a parameter named 'ignore' or 'ignored'
     does not trigger a violation (the regex value is 'ignore|ignored'). You can add your own ignore list using this property.
