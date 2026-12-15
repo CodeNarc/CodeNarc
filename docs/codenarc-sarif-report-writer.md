@@ -7,7 +7,7 @@ title: CodeNarc SarifReportWriter
 
 ## Description
 
-The `org.codenarc.report.SarifReportWriter` class (type="sarif") produces a JSON report of the **CodeNarc** results in the [Static Analysis Results Interchange Format (SARIF)](https://sarifweb.azurewebsites.net/). This is a standardized format that can be consumed by a wide variety of tools.
+The `org.codenarc.report.SarifReportWriter` class (type="sarif") produces a JSON report of the **CodeNarc** results in the [Static Analysis Results Interchange Format (SARIF)](https://sarif.info/). This is a standardized format that can be consumed by a wide variety of tools.
 
 ## Option Nested Elements
 

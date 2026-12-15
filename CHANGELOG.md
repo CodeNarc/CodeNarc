@@ -29,6 +29,7 @@ Build, Infrastructure and Tests
 - #869: Add `AbstractSpockRule` and `AbstractSpockAstVisitor` as the shared base classes of the **spock** rule set. They hold the `specificationSuperclassNames` / `specificationClassNames` configuration, skip classes that are not Spock specifications, and track the current Spock block label, the nesting depth, the kind of the current method and the enclosing `with`/`verifyAll`/`verifyEach` closure. ([Leonard Brünings](https://github.com/leonard84))
 - #878: Cleanup and refactor `AstUtil` and introduce `InferenceUtil`. ([Thanos Tsiamis](https://github.com/ThanosTsiamis))
 - #879: Additional cleanup and refactor of `AstUtil` and `InferenceUtil` and their tests.
+- #882: Fix broken web links on the documentation pages.
 
 
 Version 4.0.0  (Jul 2026)

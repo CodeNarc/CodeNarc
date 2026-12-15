@@ -23,7 +23,7 @@ import org.codenarc.rule.Violation
 /**
  * Writes a report in the Static Analysis Results Interchange Format (SARIF).
  *
- * See https://sarifweb.azurewebsites.net/
+ * See https://sarif.info/
  */
 class SarifReportWriter extends AbstractJsonReportWriter {
 
