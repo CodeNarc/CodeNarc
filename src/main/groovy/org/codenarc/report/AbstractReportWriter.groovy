@@ -26,6 +26,10 @@ import org.codenarc.util.CodeNarcVersion
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.OffsetDateTime
+
 /**
  * Abstract superclass for ReportWriter implementation classes.
  * <p/>
@@ -40,12 +44,29 @@ abstract class AbstractReportWriter implements ReportWriter {
     protected static final String CUSTOM_MESSAGES_BUNDLE = 'codenarc-messages'
     protected static final String CODENARC_URL = 'https://codenarc.org'
 
+    protected static final String SOURCE_DATE_EPOCH = 'SOURCE_DATE_EPOCH'
+
+    // 9999-12-31T23:59:59Z. Anything larger is not a plausible report time; most likely it is in milliseconds
+    private static final BigInteger MAX_EPOCH_SECONDS = 253402300799
+
     private static final Logger LOG = LoggerFactory.getLogger(AbstractReportWriter)
 
     String outputFile
     Object writeToStandardOut
 
+    /**
+     * Optional fixed time to show in the report, for reproducible output. Either an ISO-8601 date-time
+     * with a zone offset (e.g. "2026-10-18T17:53:09Z" or "2026-10-18T13:53:09-04:00"), or the number of
+     * seconds since the epoch (e.g. "1792345989"). If not set, then use the value of the SOURCE_DATE_EPOCH
+     * environment variable (seconds since the epoch), if that is set. Otherwise, use the current time.
+     */
+    String reportTimestamp
+
     protected Closure getTimestamp = { new Date() }
+
+    // Allow tests to override this
+    protected Closure getSourceDateEpoch = { System.getenv(SOURCE_DATE_EPOCH) }
+
     protected String customMessagesBundleName = CUSTOM_MESSAGES_BUNDLE
     protected ResourceBundle resourceBundle
     private ResourceBundle customMessagesResourceBundle
@@ -53,6 +74,17 @@ abstract class AbstractReportWriter implements ReportWriter {
 
     // Allow tests to override this
     protected Closure initializeResourceBundle = { initializeDefaultResourceBundle() }
+
+    /**
+     * Set the fixed report time. Validate it here, so that an invalid value fails before the analysis runs.
+     * @throws IllegalArgumentException - if the value is not null and is not a valid timestamp
+     */
+    void setReportTimestamp(String reportTimestamp) {
+        if (reportTimestamp != null) {
+            parseReportTimestamp(reportTimestamp)
+        }
+        this.reportTimestamp = reportTimestamp
+    }
 
     abstract void writeReport(Writer writer, AnalysisContext analysisContext, Results results)
 
@@ -160,9 +192,47 @@ abstract class AbstractReportWriter implements ReportWriter {
         return string
     }
 
+    /**
+     * Return the report time as a String. A fixed time (see <code>reportTimestamp</code>) is formatted as ISO-8601 in UTC,
+     * so that it does not depend on the locale, time zone or JDK. Otherwise, the current time is formatted for the default locale.
+     */
     protected String getFormattedTimestamp() {
+        Instant fixedTimestamp = getFixedTimestamp()
+        if (fixedTimestamp != null) {
+            return fixedTimestamp.toString()
+        }
         def dateFormat = java.text.DateFormat.getDateTimeInstance()
         dateFormat.format(getTimestamp())
+    }
+
+    private Instant getFixedTimestamp() {
+        if (reportTimestamp != null) {
+            return parseReportTimestamp(reportTimestamp)
+        }
+        String sourceDateEpoch = getSourceDateEpoch()
+        return sourceDateEpoch ? parseEpochSeconds(SOURCE_DATE_EPOCH, sourceDateEpoch.trim()) : null
+    }
+
+    private static Instant parseReportTimestamp(String value) {
+        String trimmed = value.trim()
+        if (trimmed ==~ /\d+/) {
+            return parseEpochSeconds('reportTimestamp', trimmed)
+        }
+        try {
+            return OffsetDateTime.parse(trimmed).toInstant()
+        }
+        catch (DateTimeException e) {
+            throw new IllegalArgumentException("Invalid reportTimestamp value: [$value]. It must be an ISO-8601 date-time " +
+                'with a zone offset (e.g. "2026-10-18T17:53:09Z") or the number of seconds since the epoch (e.g. "1792345989")', e)
+        }
+    }
+
+    private static Instant parseEpochSeconds(String name, String value) {
+        if (!(value ==~ /\d+/) || new BigInteger(value) > MAX_EPOCH_SECONDS) {
+            throw new IllegalArgumentException("Invalid $name value: [$value]. It must be the number of seconds " +
+                '(not milliseconds) since the epoch (e.g. "1792345989")')
+        }
+        return Instant.ofEpochSecond(value.toLong())
     }
 
     protected List<FileResults> getFileResults(Results results) {

@@ -30,6 +30,7 @@ import org.codenarc.source.SourceCode
 import org.codenarc.source.SourceString
 import org.codenarc.test.AbstractTestCase
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 /**
  * Tests for FilesystemSourceAnalyzer.
@@ -105,6 +106,19 @@ class FilesystemSourceAnalyzerTest extends AbstractTestCase {
         assert childResultsClasses(results) == [DirectoryResults]
         def top = results.children[0]
         assertEqualSets(childResultsClasses(top), [FileResults, DirectoryResults, DirectoryResults])
+    }
+
+    @Test
+    void test_analyze_ResultsAreSortedByName(@TempDir File tempDir) {
+        ['c/Z.groovy', 'c/A.groovy', 'D.groovy', 'a/M.groovy', 'B.groovy', 'E.groovy', 'A.groovy'].each { path ->
+            def file = new File(tempDir, path)
+            file.parentFile.mkdirs()
+            file.text = 'def x'
+        }
+        analyzer.baseDirectory = tempDir.path
+        def results = analyzer.analyze(ruleSet)
+        assert resultsPaths(results) ==
+            ['A.groovy', 'B.groovy', 'D.groovy', 'E.groovy', 'a', 'a/M.groovy', 'c', 'c/A.groovy', 'c/Z.groovy']
     }
 
     @Test

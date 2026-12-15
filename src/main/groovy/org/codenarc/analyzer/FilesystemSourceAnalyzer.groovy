@@ -101,7 +101,7 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
     private DirectoryResults processDirectory(String dir, RuleSet ruleSet) {
         def dirResults = new DirectoryResults(dir)
         def dirFile = new File(baseDirectory, dir)
-        dirFile.eachFile { file ->
+        listFilesSortedByName(dirFile).each { file ->
             def dirPrefix = dir ? dir + SEP : dir
             def filePath = dirPrefix + file.name
             if (file.directory) {
@@ -123,6 +123,13 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
             }
         }
         dirResults
+    }
+
+    // The order of files returned by the file system is unspecified, so sort them to keep the results deterministic
+    private List<File> listFilesSortedByName(File dir) {
+        List<File> files = []
+        dir.eachFile { file -> files << file }
+        return files.sort { file -> file.name }
     }
 
     private void processFile(String filePath, DirectoryResults dirResults, RuleSet ruleSet) {

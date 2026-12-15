@@ -125,6 +125,15 @@ class ReportWriterFactoryTest extends AbstractTestCase {
     }
 
     @Test
+    void testGetReportWriter_WithOptions_ReportTimestamp() {
+        ['html', 'sortable', 'xml', 'inlineXml', 'json', 'text'].each { type ->
+            def reportWriter = reportWriterFactory.getReportWriter(type, [reportTimestamp:'1792345989'])
+            assert reportWriter.formattedTimestamp == '2026-10-18T17:53:09Z'
+        }
+        shouldFailWithMessageContaining('reportTimestamp') { reportWriterFactory.getReportWriter('xml', [reportTimestamp:'abc']) }
+    }
+
+    @Test
     void testGetReportWriter_Text_WithOptions() {
         def reportWriter = reportWriterFactory.getReportWriter('text', [outputFile:OUTPUT_FILE, maxPriority:'2'])
         assert reportWriter.class == TextReportWriter

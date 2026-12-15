@@ -21,6 +21,7 @@ The **option** element is a child of the **report** element and defines a report
 | outputFile              | The path and filename for the output report file.              | Value of *defaultOutputFile*  |
 | defaultOutputFile       | The path and filename for the output report file if *outputFile* is not specified.      | "CodeNarcJsonReport.json"  |
 | title                   | The title for the output report.                               |                        |
+| reportTimestamp         | The fixed time to show in the report, instead of the current time, to make the report reproducible. Either an ISO-8601 date-time with a zone offset (e.g. `2026-10-18T17:53:09Z`) or the number of seconds since the epoch (e.g. `1792345989`). It is shown as ISO-8601, in UTC. | Value of the `SOURCE_DATE_EPOCH` environment variable (seconds since the epoch), if set; otherwise the current time |
 | writeToStandardOut      | Set to `true` to write out the report to *stdout* (`System.out`) instead of writing to a file. |  `false` |
 | writeAsSingleLine       | Set to `true` to provide output json in a single line, for easier parsing  | `false` |
 

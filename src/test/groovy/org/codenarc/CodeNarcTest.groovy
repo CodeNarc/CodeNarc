@@ -131,6 +131,12 @@ class CodeNarcTest extends AbstractTestCase {
         }
 
         @Test
+        void reportTimestamp() {
+            parseArgs('-reportTimestamp=2026-10-18T17:53:09Z')
+            assert codeNarc.reportTimestamp == '2026-10-18T17:53:09Z'
+        }
+
+        @Test
         void properties() {
             parseArgs("-properties=$PROPERTIES_FILENAME")
             assert codeNarc.propertiesFilename == PROPERTIES_FILENAME
@@ -329,6 +335,21 @@ class CodeNarcTest extends AbstractTestCase {
             def reportWriter = codeNarcRunner.reportWriters[0]
             assertReport(reportWriter, HtmlReportWriter, HTML_REPORT_FILE, TITLE)
             assert exitCode == 0
+        }
+
+        @Test
+        void ReportTimestamp() {
+            final ARGS = ["-report=$HTML_REPORT_STR", "-report=$XML_REPORT_STR", '-reportTimestamp=1792345989'] as String[]
+
+            codeNarc.execute(ARGS)
+
+            assert codeNarcRunner.reportWriters*.reportTimestamp == ['1792345989', '1792345989']
+        }
+
+        @Test
+        void ReportTimestamp_Invalid() {
+            final ARGS = ["-report=$XML_REPORT_STR", '-reportTimestamp=yesterday'] as String[]
+            shouldFailWithMessageContaining('yesterday') { codeNarc.execute(ARGS) }
         }
 
         @Test

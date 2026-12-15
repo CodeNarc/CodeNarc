@@ -30,6 +30,7 @@ for a report.
 | maxPriority             | The maximum priority level for violations in the report. For instance, setting *maxPriority* to 2 will result in the report containing only priority 1 and 2 violations (and omitting violations with priority 3).                                   | 3                       |
 | outputFile              | The path and filename for the output report file.              | "CodeNarcReport.html"  |
 | title                   | The title for the output report.                               |                        |
+| reportTimestamp         | The fixed time to show in the report, instead of the current time, to make the report reproducible. Either an ISO-8601 date-time with a zone offset (e.g. `2026-10-18T17:53:09Z`) or the number of seconds since the epoch (e.g. `1792345989`). It is shown as ISO-8601, in UTC. | Value of the `SOURCE_DATE_EPOCH` environment variable (seconds since the epoch), if set; otherwise the current time |
 | writeToStandardOut      | Set to `true` to write out the report to *stdout* (`System.out`) instead of writing to a file. |  `false` |
 | includeSummaryByPackage | Set to `false` to exclude the violation summary for each package within the "Summary" section of the report. It defaults to `true`.                                        | `true` |
 | includeRuleDescriptions | Set to `false` to exclude the rule descriptions section of the report. It defaults to `true`.                      | `true` |

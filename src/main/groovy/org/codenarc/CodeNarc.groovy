@@ -108,6 +108,11 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
         Whether to terminate and fail the task if any errors occur parsing source files (true), or just log the errors (false). It defaults to false.
     -title=<REPORT TITLE>
         The title for this analysis; used in the output report(s), if supported by the report type. Optional.
+    -reportTimestamp=<TIMESTAMP>
+        The fixed time to show in the output report(s), instead of the current time, to make the reports reproducible.
+        Either an ISO-8601 date-time with a zone offset (e.g. "2026-10-18T17:53:09Z") or the number of seconds since
+        the epoch (e.g. "1792345989"). If not set, defaults to the value of the SOURCE_DATE_EPOCH environment variable
+        (seconds since the epoch), if that is set; otherwise the current time is used. Optional.
     -report=<REPORT-TYPE[:FILENAME|:stdout]>
         The definition of the report to produce. The option value is of the form
         TYPE[:FILENAME], where TYPE is "html", "text", "xml", or "console" and FILENAME is the filename (with
@@ -140,6 +145,7 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
     protected String excludes
     protected String sourceFiles
     protected String title
+    protected String reportTimestamp
     protected String plugins
     protected String propertiesFilename
     protected List reports = []
@@ -210,6 +216,9 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
         reports.each { reportWriter ->
             if (reportWriter.hasProperty('title')) {
                 reportWriter.title = title
+            }
+            if (reportTimestamp != null && reportWriter.hasProperty('reportTimestamp')) {
+                reportWriter.reportTimestamp = reportTimestamp
             }
         }
 
@@ -288,6 +297,7 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
                 case 'excludes': excludes = value; break
                 case 'sourcefiles': sourceFiles = value ; break
                 case 'title': title = value; break
+                case 'reportTimestamp': reportTimestamp = value; break
                 case 'report': parseReport(value); break
                 case 'maxPriority1Violations': maxPriority1Violations = value as int; break
                 case 'maxPriority2Violations': maxPriority2Violations = value as int; break

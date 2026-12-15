@@ -156,6 +156,11 @@ tasks.named('compileGroovy4Groovy') {
     targetCompatibility = '1.8'
 }
 
+// The report tests expect the default timestamp format; do not let the calling environment override it
+tasks.withType(Test).configureEach {
+    environment.remove('SOURCE_DATE_EPOCH')
+}
+
 test {
     useJUnitPlatform()
     maxParallelForks = 2

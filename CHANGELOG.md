@@ -21,6 +21,10 @@ Updated/Enhanced Rules and Bug Fixes
 - #875: **UnusedPrivateMethod** rule: Fix intermittent `IllegalAccessException`.
 - #875: `AbstractSourceCode`: Fix intermittent `IllegalAccessException` when parsing source files. Removed the now unnecessary call to the private `CompilationUnit.phaseOperations` field. Also fixed bug that files using @Grab used to be skipped without any error.
 
+Reports
+- #874: Support reproducible reports. Add the `reportTimestamp` report option and the `-reportTimestamp` command-line option, to specify a fixed time to show in the report(s). If that is not set, use the `SOURCE_DATE_EPOCH` environment variable, if present. A fixed time is shown as ISO-8601, in UTC. NOTE: If your build already sets `SOURCE_DATE_EPOCH`, the timestamp in your reports will change.
+- #874: `FilesystemSourceAnalyzer`: Process files and directories sorted by name, so that the order within the reports no longer depends on the file system. This affects running from the command-line.
+
 Build, Infrastructure and Tests
 - #873: Support for Groovy 6.x. Add `groovy6`/`groovy6Test` source sets and a `groovy6Test` task (run as part of `check`) that builds and runs all tests against Groovy 6 (requires a Java 17 toolchain).
 - #881: Upgrade to GMetrics 3.1.0. The Groovy 4-compatible variant (`CodeNarc-Groovy4`) now also depends on `org.gmetrics:GMetrics` instead of `org.gmetrics:GMetrics-Groovy4:2.1.0`.

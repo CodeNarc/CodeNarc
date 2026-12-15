@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 import static org.codenarc.test.TestUtil.captureSystemOut
+import static org.codenarc.test.TestUtil.shouldFailWithMessageContaining
 
 /**
  * Tests for AbstractReportWriter
@@ -205,6 +206,67 @@ class AbstractReportWriterTest extends AbstractTestCase {
     }
 
     @Test
+    void testGetFormattedTimestamp_ReportTimestamp() {
+        assertReportTimestamp('2026-10-18T17:53:09Z', '2026-10-18T17:53:09Z')
+        assertReportTimestamp('2026-10-18T13:53:09-04:00', '2026-10-18T17:53:09Z')
+        assertReportTimestamp('1792345989', '2026-10-18T17:53:09Z')
+        assertReportTimestamp(' 1792345989 ', '2026-10-18T17:53:09Z')
+        assertReportTimestamp('0', '1970-01-01T00:00:00Z')
+    }
+
+    @Test
+    @SuppressWarnings('LocaleSetDefault')
+    void testGetFormattedTimestamp_ReportTimestamp_IndependentOfLocaleAndTimeZone() {
+        def defaultLocale = Locale.default
+        def defaultTimeZone = TimeZone.default
+        try {
+            Locale.default = Locale.GERMANY
+            TimeZone.default = TimeZone.getTimeZone('Asia/Tokyo')
+            assertReportTimestamp('1792345989', '2026-10-18T17:53:09Z')
+        }
+        finally {
+            Locale.default = defaultLocale
+            TimeZone.default = defaultTimeZone
+        }
+    }
+
+    @Test
+    void testGetFormattedTimestamp_SourceDateEpoch() {
+        reportWriter.getSourceDateEpoch = { '1792345989' }
+        assert reportWriter.getFormattedTimestamp() == '2026-10-18T17:53:09Z'
+    }
+
+    @Test
+    void testGetFormattedTimestamp_ReportTimestampOverridesSourceDateEpoch() {
+        reportWriter.getSourceDateEpoch = { '1792345989' }
+        assertReportTimestamp('2020-01-02T03:04:05Z', '2020-01-02T03:04:05Z')
+    }
+
+    @Test
+    void testGetFormattedTimestamp_SourceDateEpoch_Empty_UsesCurrentTime() {
+        def timestamp = new Date(1262361072497)
+        reportWriter.getTimestamp = { timestamp }
+        reportWriter.getSourceDateEpoch = { '' }
+        assert reportWriter.getFormattedTimestamp() == java.text.DateFormat.getDateTimeInstance().format(timestamp)
+    }
+
+    @Test
+    void testGetFormattedTimestamp_SourceDateEpoch_Invalid() {
+        ['abc', '-1', '2026-10-18T17:53:09Z', '1792345989000'].each { value ->
+            reportWriter.getSourceDateEpoch = { value }
+            shouldFailWithMessageContaining("Invalid SOURCE_DATE_EPOCH value: [$value]") { reportWriter.getFormattedTimestamp() }
+        }
+    }
+
+    @Test
+    void testSetReportTimestamp_Invalid() {
+        ['', 'abc', '-1', '2026-10-18', '2026-10-18T17:53:09', 'Oct 18, 2026, 5:53:09 PM', '1792345989000', '9' * 30].each { value ->
+            shouldFailWithMessageContaining("Invalid reportTimestamp value: [$value]") { reportWriter.reportTimestamp = value }
+        }
+        assert reportWriter.reportTimestamp == null
+    }
+
+    @Test
     void testGetSortedRules() {
         def ruleSet = new ListRuleSet([new StubRule(name:'BB'), new StubRule(name:'AA'), new StubRule(name:'DD'), new StubRule(name:'CC')])
         def analysisContext = new AnalysisContext(ruleSet:ruleSet)
@@ -230,6 +292,11 @@ class AbstractReportWriterTest extends AbstractTestCase {
     @BeforeEach
     void setUpAbstractReportWriterTest() {
         reportWriter = new FakeAbstractReportWriter()
+    }
+
+    private void assertReportTimestamp(String reportTimestamp, String expected) {
+        reportWriter.reportTimestamp = reportTimestamp
+        assert reportWriter.getFormattedTimestamp() == expected
     }
 
     private void assertOutputFile(String outputFile) {
