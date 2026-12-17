@@ -24,6 +24,7 @@ import org.codenarc.results.Results
 import org.codenarc.rule.FakeCountRule
 import org.codenarc.rule.FakePathRule
 import org.codenarc.rule.MockRule
+import org.codenarc.rule.StubRule
 import org.codenarc.ruleset.ListRuleSet
 import org.codenarc.test.AbstractTestCase
 import org.junit.jupiter.api.BeforeEach
@@ -205,6 +206,64 @@ class FilesSourceAnalyzerTest extends AbstractTestCase {
             assert testCountRule.count == 5
             assert results.getNumberOfFilesWithViolations(3) == 0
             assert results.totalNumberOfFiles == 5
+        }
+
+        @Test
+        void Threads_DefaultsToOneLessThanTheNumberOfAvailableProcessors() {
+            assert analyzer.threads == Math.max(1, Runtime.runtime.availableProcessors() - 1)
+        }
+
+        @Test
+        void ResultsAreTheSameWithAnyNumberOfThreads() {
+            analyzer.sourceFiles = [
+                    'subdir2/Subdir2File1.groovy',
+                    'subdir1/Subdir1File2.groovy',
+                    SOURCE_FILE,
+                    'subdir2/subdir2a/Subdir2aFile1.groovy',
+                    'subdir1/Subdir1File1.groovy'
+            ]
+            def analyzeWithThreads = { int threads ->
+                analyzer.threads = threads
+                def results = analyzer.analyze(new ListRuleSet([new FakePathRule()]))
+                [paths: resultsPaths(results), violations: results.violations*.message]
+            }
+
+            def expected = analyzeWithThreads(1)
+            assert expected.violations.size() == 5
+            [2, 4, 16].each { threads ->
+                assert analyzeWithThreads(threads) == expected
+            }
+        }
+
+        @Test
+        void MultipleThreads_ErrorAnalyzingOneFile() {
+            ruleSet = new ListRuleSet([new StubRule(applyToClosure: { sourceCode, violations ->
+                if (sourceCode.name.startsWith('Subdir1')) {
+                    throw new IllegalStateException('bad file')
+                }
+            })])
+            analyzer.sourceFiles = [
+                    SOURCE_FILE,
+                    'subdir1/Subdir1File1.groovy',
+                    'subdir1/Subdir1File2.groovy',
+                    'subdir2/Subdir2File1.groovy'
+            ]
+            analyzer.threads = 4
+
+            // failOnError = false
+            def results = analyzer.analyze(ruleSet)
+            assert resultsPaths(results) == [SOURCE_FILE, 'subdir2', 'subdir2/Subdir2File1.groovy']
+
+            // failOnError = true: the first failing file, in the order given
+            analyzer.failOnError = true
+            shouldFailWithMessageContaining(['Error analyzing source file', 'subdir1/Subdir1File1.groovy']) { analyzer.analyze(ruleSet) }
+        }
+
+        @Test
+        void MissingFile_FailsBeforeAnalyzingAnyFile() {
+            analyzer.sourceFiles = [SOURCE_FILE, 'DoesNotExist.groovy']
+            shouldFailWithMessageContaining('Unable to find input file') { analyzer.analyze(ruleSet) }
+            assert testCountRule.count == 0
         }
     }
 
