@@ -279,9 +279,83 @@ Other$.value()
         assertNoViolations(SOURCE)
     }
 
+    @Test
+    void testApplyTo_NameOnlyWithinComment() {
+        assertUnused('// Service')
+        assertUnused('int x // a Service')
+        assertUnused('/* Service */')
+        assertUnused('int x /* Service */')
+        assertUnused('/*\n Service\n Service.run()\n*/')
+        assertUnused('/** The Service to use */ class ABC { }')
+        assertUnused('/**\n * The Service to use\n * @return the Service\n */\ndef run() { }')
+        assertUnused('/** @throws Exception if the Service fails */ def run() { }')
+    }
+
+    @Test
+    void testApplyTo_NameOnlyWithinLongerName() {
+        assertUnused('ServiceFactory factory')
+        assertUnused('Service2 service')
+        assertUnused('Service_Other service')
+    }
+
+    @Test
+    void testApplyTo_UnusedStaticImport_NameOnlyWithinCommentOrLongerName() {
+        final SOURCE = '''
+            import static com.example.Constants.MAX
+            // MAX
+            int x = MAXIMUM
+        '''
+        assertSingleViolation(SOURCE, 2, 'import static com.example.Constants.MAX', 'The [com.example.Constants] import is never referenced')
+    }
+
+    @Test
+    void testApplyTo_ReferenceWithinGroovydocTag_NoViolations() {
+        assertUsed('/** Uses {@link Service} */ class ABC { }')
+        assertUsed('/** Uses {@link Service#run() the service} */ class ABC { }')
+        assertUsed('/** Uses {@link\n * Service} */ class ABC { }')
+        assertUsed('/** Uses {@linkplain Service the service} */ class ABC { }')
+        assertUsed('/** Uses {@value Service#MAX} */ class ABC { }')
+        assertUsed('/**\n * Does it\n * @see Service\n */\nclass ABC { }')
+        assertUsed('/** @throws Service if it fails */ def run() { }')
+        assertUsed('/** @exception Service if it fails */ def run() { }')
+    }
+
+    @Test
+    void testApplyTo_ReferenceNextToComment_NoViolations() {
+        assertUsed('/* abc */ Service service')
+        assertUsed('Service service // abc')
+        assertUsed('/* abc */ Service service /* def */')
+        assertUsed("// don't\nService service // it's")
+        assertUsed('/*\n * abc "\n */\nService service')
+    }
+
+    @Test
+    void testApplyTo_ReferenceWithinStringContainingCommentDelimiters_NoViolations() {
+        assertUsed('def s = "http://${Service.HOST}"')
+        assertUsed('def s = "abc // ${Service.HOST}"')
+        assertUsed('def s = "abc \\" // ${Service.HOST}"')
+        assertUsed("def s = 'abc // ' + Service.HOST")
+        assertUsed('def s = "**/*.txt" + Service.NAME + "*/"')
+        assertUsed('def s = " /* " + Service.NAME + " */ "')
+        assertUsed('def s = """\n // ${Service.NAME}\n /* ${Service.NAME} */\n"""')
+        assertUsed("def s = '''\n /* ''' + Service.NAME + ''' */\n'''")
+        assertUsed('def s = $/abc // ${Service.HOST}/$')
+        assertUsed('def s = "${urls["http://abc/$Service.NAME"]}"')
+        assertUsed('def s = /http:\\/\\/${Service.HOST}/')
+        assertUsed('def regex = /a"b/; def s = "http://${Service.HOST}"')
+    }
+
     @Override
     protected UnusedImportRule createRule() {
         new UnusedImportRule()
+    }
+
+    private void assertUnused(String code) {
+        assertSingleViolation("import com.example.Service\n$code", 1, 'import com.example.Service', 'The [com.example.Service] import is never referenced')
+    }
+
+    private void assertUsed(String code) {
+        assertNoViolations("import com.example.Service\n$code")
     }
 
 }

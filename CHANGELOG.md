@@ -17,6 +17,7 @@ Updated/Enhanced Rules and Bug Fixes
 - #833: **MissingOverrideAnnotation** rule: Fix `MissingMethodException` on Groovy 5 when a superclass declares a `properties()` method.
 - #872: **NoScriptBindings** rule: Fix false positive violation when reassigning a method/closure parameter. ([Thanos Tsiamis](https://github.com/ThanosTsiamis))
 - #879: **VolatileArrayField** and **UnsafeArrayDeclaration** rules: Fix to also detect primitive array fields (e.g. `int[]`). `InferenceUtil.getFieldType()` did not recognize primitive arrays as arrays.
+- #883: **UnusedImport** rule: Also detect unused imports whose name only occurs within a comment or as the start of a longer name. References within Groovydoc tags, e.g. `{@link}` and `@see`, still count as using the import. NOTE: This may result in new violations for existing code.
 - #873: Fix `RuleSetUtil` to use its own classloader, rather than rely on `getClass().classLoader`, because that behavior changed in Groovy 6 when called within a closure.
 - #875: **UnusedPrivateMethod** rule: Fix intermittent `IllegalAccessException`.
 - #875: `AbstractSourceCode`: Fix intermittent `IllegalAccessException` when parsing source files. Removed the now unnecessary call to the private `CompilationUnit.phaseOperations` field. Also fixed bug that files using @Grab used to be skipped without any error.

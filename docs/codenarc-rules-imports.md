@@ -111,8 +111,11 @@ checks static imports.
 
 Known limitations:
   * Does not check for unused imports containing wildcards (e.g. `import org.codenarc.*`)
-  * Misses unused imports if the class/alias name is contained within strings, comments or other (longer)
-    names (i.e., if that string shows up almost anywhere within the source code).
+  * Misses unused imports if the class/alias name shows up as a separate word elsewhere within the source code, e.g.
+    within a string, as a map key, or as the name of a property or method of another object (`other.Name`).
+
+The class/alias name is ignored within comments, except for references within the Groovydoc tags `{@link}`,
+`{@linkplain}`, `{@value}`, `@see`, `@throws` and `@exception`, which do count as using the import.
 
 NOTE: This is a file-based rule, rather than a typical AST-based rule, so the *applyToClassNames*
 and *doNotApplyToClassNames* rule configuration properties are not available. See
