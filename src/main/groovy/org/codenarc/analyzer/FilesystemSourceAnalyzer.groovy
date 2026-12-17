@@ -26,8 +26,11 @@ import org.codenarc.util.WildcardPattern
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
+import java.util.concurrent.Callable
+
 /**
  * SourceAnalyzer implementation that recursively processes files from the file system.
+ * The files are analyzed using up to <code>threads</code> threads.
  *
  * @author Chris Mair
  */
@@ -74,6 +77,13 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
     boolean failOnError = false
 
     /**
+     * The number of threads used to analyze the source files. Defaults to one less than the number of available
+     * processors (at least 1). Set to 1 to analyze the files one at a time, on the calling thread.
+     * The results are the same either way.
+     */
+    int threads = defaultThreads()
+
+    /**
      * Analyze the source with the configured directory tree(s) using the specified RuleSet and return the report results.
      * @param ruleset - the RuleSet to apply to each of the (applicable) files in the source directories
      * @return the results from applying the RuleSet to all of the files in the source directories
@@ -86,9 +96,12 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
         baseDirectory = PathUtil.normalizePath(baseDirectory)
 
         initializeWildcardPatterns()
+        List<MatchingFile> matchingFiles = []
+        def topDirectory = collectDirectory('', matchingFiles)
+        def fileResults = analyzeFiles(matchingFiles, ruleSet)
+
         def reportResults = new DirectoryResults()
-        def dirResults = processDirectory('', ruleSet)
-        reportResults.addChild(dirResults)
+        reportResults.addChild(buildDirectoryResults(topDirectory, fileResults))
         reportResults
     }
 
@@ -97,32 +110,75 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
         [baseDirectory]
     }
 
-    @SuppressWarnings(['CatchThrowable', 'NestedBlockDepth'])
-    private DirectoryResults processDirectory(String dir, RuleSet ruleSet) {
-        def dirResults = new DirectoryResults(dir)
+    // Walk the directory tree in name order, recording each matching file. The order of the files and
+    // subdirectories within each directory is kept, so that the results are the same with any number of threads.
+    private CollectedDirectory collectDirectory(String dir, List<MatchingFile> matchingFiles) {
+        def collectedDirectory = new CollectedDirectory(path: dir)
         def dirFile = new File(baseDirectory, dir)
         listFilesSortedByName(dirFile).each { file ->
             def dirPrefix = dir ? dir + SEP : dir
             def filePath = dirPrefix + file.name
             if (file.directory) {
-                def subdirResults = processDirectory(filePath, ruleSet)
+                collectedDirectory.children << collectDirectory(filePath, matchingFiles)
+            }
+            else {
+                def sourceFile = new SourceFile(file)
+                if (matches(sourceFile)) {
+                    collectedDirectory.children << matchingFiles.size()
+                    matchingFiles << new MatchingFile(path: filePath, sourceFile: sourceFile)
+                }
+            }
+        }
+        collectedDirectory
+    }
+
+    private List<FileResults> analyzeFiles(List<MatchingFile> matchingFiles, RuleSet ruleSet) {
+        def fileResults = new FileResults[matchingFiles.size()] as List<FileResults>
+        List<Callable<FileResults>> tasks = matchingFiles.collect { matchingFile ->
+            return { ->
+                new FileResults(matchingFile.path, collectViolations(matchingFile.sourceFile, ruleSet), matchingFile.sourceFile)
+            } as Callable<FileResults>
+        }
+        def onResult = { int index, FileResults results -> fileResults[index] = results }
+        def onError = { int index, Throwable t ->
+            def filePath = matchingFiles[index].path
+            LOG.warn("Error processing file: '" + filePath + "'; " + t)
+            if (failOnError) {
+                throw new AnalyzerException("Error analyzing source file: $filePath; $t")
+            }
+        }
+        runInOrder(threads, tasks, onResult, onError)
+        fileResults
+    }
+
+    private DirectoryResults buildDirectoryResults(CollectedDirectory collectedDirectory, List<FileResults> fileResults) {
+        def dirResults = new DirectoryResults(collectedDirectory.path)
+        collectedDirectory.children.each { child ->
+            if (child instanceof CollectedDirectory) {
+                def subdirResults = buildDirectoryResults(child, fileResults)
                 // If any of the descendent directories have matching files, then include in final results
                 if (subdirResults.getTotalNumberOfFiles(true)) {
                     dirResults.addChild(subdirResults)
                 }
             }
             else {
-                try {
-                    processFile(filePath, dirResults, ruleSet)
-                } catch (Throwable t) {
-                    LOG.warn("Error processing file: '" + filePath + "'; " + t)
-                    if (failOnError) {
-                        throw new AnalyzerException("Error analyzing source file: $filePath; $t")
-                    }
+                def results = fileResults[(int) child]
+                if (results != null) {      // null if analyzing the file failed
+                    dirResults.addChild(results)
                 }
             }
         }
         dirResults
+    }
+
+    private static class CollectedDirectory {
+        String path
+        List children = []      // CollectedDirectory, or the Integer index of a MatchingFile
+    }
+
+    private static class MatchingFile {
+        String path
+        SourceFile sourceFile
     }
 
     // The order of files returned by the file system is unspecified, so sort them to keep the results deterministic
@@ -130,16 +186,6 @@ class FilesystemSourceAnalyzer extends AbstractSourceAnalyzer {
         List<File> files = []
         dir.eachFile { file -> files << file }
         return files.sort { file -> file.name }
-    }
-
-    private void processFile(String filePath, DirectoryResults dirResults, RuleSet ruleSet) {
-        def file = new File(baseDirectory, filePath)
-        def sourceFile = new SourceFile(file)
-        if (matches(sourceFile)) {
-            List allViolations = collectViolations(sourceFile, ruleSet)
-            def fileResults = new FileResults(filePath, allViolations, sourceFile)
-            dirResults.addChild(fileResults)
-        }
     }
 
     protected boolean matches(SourceCode sourceFile) {

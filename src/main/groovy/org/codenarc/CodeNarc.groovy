@@ -53,6 +53,8 @@ import org.codenarc.util.io.ResourceFactory
  *   <li>maxPriority2Violations - The maximum number of priority 2 violations allowed. Optional.</li>
  *   <li>maxPriority3Violations - The maximum number of priority 3 violations allowed. Optional.</li>
  *   <li>failOnError -  whether to terminate and fail the task if any errors occur parsing source files. Optional.</li>
+ *   <li>threads - The number of threads used to analyze the source files. Defaults to one less than the number
+ *          of available processors (at least 1). Set to 1 to analyze the files one at a time. Optional.</li>
  *   <li>title - The title description for this analysis; used in the output report(s), if supported. Optional.</li>
  *   <li>report - The definition of the report to produce. The option value is of the form TYPE[:FILENAME|:stdout].
  *          where TYPE is 'html' and FILENAME is the filename (with optional path) of the output report filename.
@@ -106,6 +108,9 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
         The maximum number of priority 3 violations allowed (int).
     -failOnError=true/false
         Whether to terminate and fail the task if any errors occur parsing source files (true), or just log the errors (false). It defaults to false.
+    -threads=<N>
+        The number of threads used to analyze the source files. Defaults to one less than the number of available
+        processors (at least 1). Set to 1 to analyze the files one at a time. The results are the same either way. Optional.
     -title=<REPORT TITLE>
         The title for this analysis; used in the output report(s), if supported by the report type. Optional.
     -reportTimestamp=<TIMESTAMP>
@@ -160,6 +165,11 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
      * Whether to terminate and fail the task if errors occur parsing source files (true), or just log the errors (false)
      */
     boolean failOnError = false
+
+    /**
+     * The number of threads used to analyze the source files; if null, the SourceAnalyzer's default is used
+     */
+    protected Integer threads
 
     private final ResourceFactory resourceFactory = new DefaultResourceFactory()
 
@@ -266,19 +276,27 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
     protected SourceAnalyzer createSourceAnalyzer() {
         // List of files sent as argument
         if (sourceFiles) {
-            return new FilesSourceAnalyzer(
+            def filesSourceAnalyzer = new FilesSourceAnalyzer(
                 baseDirectory: baseDir,
                 sourceFiles: sourceFiles.split(','),
                 failOnError: failOnError
             )
+            if (threads != null) {
+                filesSourceAnalyzer.threads = threads
+            }
+            return filesSourceAnalyzer
         }
         // Files will be listed using base directory, includes & excludes
-        return new FilesystemSourceAnalyzer(
+        def filesystemSourceAnalyzer = new FilesystemSourceAnalyzer(
             baseDirectory: baseDir,
             includes: includes,
             excludes: excludes,
             failOnError: failOnError
         )
+        if (threads != null) {
+            filesystemSourceAnalyzer.threads = threads
+        }
+        return filesystemSourceAnalyzer
     }
 
     protected void parseArgs(String[] args) {
@@ -305,9 +323,23 @@ Usage: java org.codenarc.CodeNarc [OPTIONS]
                 case 'plugins': plugins = value; break
                 case 'properties': propertiesFilename = value; break
                 case 'failOnError': failOnError = Boolean.parseBoolean(value); break
+                case 'threads': threads = parseThreads(value); break
                 default: throw new IllegalArgumentException("Invalid option: [$arg]")
             }
         }
+    }
+
+    protected static int parseThreads(String value) {
+        int numThreads
+        try {
+            numThreads = Integer.parseInt(value)
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid threads value: [$value]; it must be a positive integer")
+        }
+        if (numThreads < 1) {
+            throw new IllegalArgumentException("Invalid threads value: [$value]; it must be a positive integer")
+        }
+        numThreads
     }
 
     private void parseReport(String argValue) {
