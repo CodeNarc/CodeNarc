@@ -185,6 +185,31 @@ class SpockUtilTest extends AbstractTestCase {
             ['Service', 'Service', 'Service', null, null]
     }
 
+    @Test
+    void isEqualityExpression_OnlyEqualsOperator_IsRecognized() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    def a = x == y
+                    def b = x != y
+                    def c = x === y
+                    def d = x <= y
+                    def e = x =~ y
+                    def f = x.equals(y)
+                    def g = !(x == y)
+
+                    expect:
+                    true
+                }
+            }
+        '''.stripIndent()
+        def expressions = statementExpressions(SOURCE, 'MySpec', 'feature')
+        assert expressions.collect { SpockUtil.isEqualityExpression(rightHandSide(it)) } ==
+            [true, false, false, false, false, false, false]
+        assert !SpockUtil.isEqualityExpression(null)
+    }
+
     //--------------------------------------------------------------------------
     // Helper methods
     //--------------------------------------------------------------------------
