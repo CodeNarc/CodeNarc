@@ -15,6 +15,10 @@
     <rule class='org.codenarc.rule.spock.SpockUnnecessaryUnrollRule'/>
     <rule class='org.codenarc.rule.spock.SpockUseRestoreSystemPropertiesRule'/>
     <rule class='org.codenarc.rule.spock.SpockUseTempDirRule'/>
+    <rule class='org.codenarc.rule.spock.SpockUseTypedMockRule'/>
+    <rule class='org.codenarc.rule.spock.SpockUseTypedThrownRule'/>
+    <rule class='org.codenarc.rule.spock.SpockUseUntypedMockRule'/>
+    <rule class='org.codenarc.rule.spock.SpockUseUntypedThrownRule'/>
     <rule class='org.codenarc.rule.spock.SpockUseVerifyEachRule'/>
 
 </ruleset>
