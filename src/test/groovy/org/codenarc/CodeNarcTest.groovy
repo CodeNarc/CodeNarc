@@ -152,6 +152,19 @@ class CodeNarcTest extends AbstractTestCase {
         }
 
         @Test
+        void threads() {
+            parseArgs('-threads=3')
+            assert codeNarc.threads == 3
+        }
+
+        @Test
+        void threads_Invalid() {
+            shouldFailWithMessageContaining('threads') { parseArgs('-threads=0') }
+            shouldFailWithMessageContaining('threads') { parseArgs('-threads=-2') }
+            shouldFailWithMessageContaining('threads') { parseArgs('-threads=many') }
+        }
+
+        @Test
         void SingleHtmlReport() {
             parseArgs("-report=$HTML_REPORT_STR")
             assert codeNarc.reports.size() == 1
@@ -511,6 +524,26 @@ class CodeNarcTest extends AbstractTestCase {
             codeNarc.execute(ARGS)
 
             assert codeNarcRunner.sourceAnalyzer.failOnError == true
+        }
+
+        @Test
+        void Threads() {
+            codeNarc.execute(['-threads=3'] as String[])
+            assert codeNarcRunner.sourceAnalyzer.class == FilesystemSourceAnalyzer
+            assert codeNarcRunner.sourceAnalyzer.threads == 3
+        }
+
+        @Test
+        void Threads_SourceFiles() {
+            codeNarc.execute(["-sourcefiles=$SOURCE_FILES", '-threads=3'] as String[])
+            assert codeNarcRunner.sourceAnalyzer.class == FilesSourceAnalyzer
+            assert codeNarcRunner.sourceAnalyzer.threads == 3
+        }
+
+        @Test
+        void Threads_NotSpecified_UsesTheSourceAnalyzerDefault() {
+            codeNarc.execute([] as String[])
+            assert codeNarcRunner.sourceAnalyzer.threads == Math.max(1, Runtime.runtime.availableProcessors() - 1)
         }
 
         @Test
