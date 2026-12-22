@@ -36,6 +36,7 @@ class SpockUseCollectionConditionRuleTest extends AbstractRuleTestCase<SpockUseC
         assert rule.name == 'SpockUseCollectionCondition'
         assert rule.specificationSuperclassNames == '*Specification'
         assert rule.specificationClassNames == null
+        assert rule.checkOneSidedConversion
     }
 
     //--------------------------------------------------------------------------
@@ -82,6 +83,9 @@ class SpockUseCollectionConditionRuleTest extends AbstractRuleTestCase<SpockUseC
         "result.keySet() == ['a', 'b'] as Set",
         '((Set) result) == ((Set) expected)',
         'actual == (HashSet) expected',
+        'result?.toSet() == expected?.toSet()',
+        'result as Set<String> == expected as Set<String>',
+        'new HashSet<>(result) == new LinkedHashSet<>(expected)',
     ])
     void setConversionOnEitherSide_SingleViolation(String condition) {
         final SOURCE = """
@@ -147,9 +151,145 @@ class SpockUseCollectionConditionRuleTest extends AbstractRuleTestCase<SpockUseC
         assertSingleViolation(SOURCE, 7, 'crew as Set == expectedCrew as Set', MESSAGE)
     }
 
+    @Test
+    void withClosureInGivenBlockOrHelperMethod_Violations() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    with(ship) {
+                        crew as Set == expectedCrew as Set
+                    }
+
+                    expect:
+                    true
+                }
+
+                private void checkShip(ship) {
+                    verifyAll(ship) {
+                        crew as Set == expectedCrew as Set
+                    }
+                }
+            }
+        '''.stripIndent()
+        assertViolations(SOURCE,
+            [line:6, source:'crew as Set == expectedCrew as Set', message:MESSAGE],
+            [line:15, source:'crew as Set == expectedCrew as Set', message:MESSAGE])
+    }
+
+    @Test
+    void asSetNestedInsideSwitchOrTryOfImplicitAssertionClosure_Violations() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    expect:
+                    with(ship) {
+                        switch (kind) {
+                            case 'a':
+                                crew as Set == expectedCrew as Set
+                        }
+                        try {
+                            cargo as Set == expectedCargo as Set
+                        } finally {
+                            done()
+                        }
+                    }
+                }
+            }
+        '''.stripIndent()
+        assertViolations(SOURCE,
+            [line:8, source:'crew as Set == expectedCrew as Set', message:MESSAGE],
+            [line:11, source:'cargo as Set == expectedCargo as Set', message:MESSAGE])
+    }
+
+    @Test
+    void checkOneSidedConversionDisabled_OnlyBothSidesConverted_SingleViolation() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    expect:
+                    actual == expected as Set
+                    result.toSet() == expected
+                    new HashSet(result) == expected
+                    result as Set == expected.toSet()
+                }
+            }
+        '''.stripIndent()
+        rule.checkOneSidedConversion = false
+        assertSingleViolation(SOURCE, 8, 'result as Set == expected.toSet()', MESSAGE)
+    }
+
     //--------------------------------------------------------------------------
     // Do not flag
     //--------------------------------------------------------------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = [
+        'new HashSet(16) == expected',
+        'actual == new LinkedHashSet(16)',
+        'result == new TreeSet(String.CASE_INSENSITIVE_ORDER)',
+        'new TreeSet(result) == new TreeSet(expected)',
+        '(result as Set) == null',
+        'null == result.toSet()',
+    ])
+    void constructorArgumentOrNullOperand_NoViolations(String condition) {
+        final SOURCE = """
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    expect:
+                    ${condition}
+                }
+            }
+        """.stripIndent()
+        assertNoViolations(SOURCE)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [
+        'list.stream().filter { it > 1 }.toSet() == expected',
+        'list.parallelStream().toSet() == expected.toSet()',
+        'java.util.stream.Stream.of(1, 2).toSet() == expected',
+        'actual == IntStream.range(0, 3).boxed().toSet()',
+        'stream.toSet() == expected.toSet()',
+        "'abc'.toSet() == expected",
+        "'abc' as Set == expected as Set",
+        '"$prefix-abc".toSet() == expected',
+        'new int[2] as Set == expected as Set',
+        'values as int[] as Set == expected as Set',
+        "actual as Set == 'abc'",
+    ])
+    void operandVisiblyNotIterable_NoViolations(String condition) {
+        final SOURCE = """
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    expect:
+                    ${condition}
+                }
+            }
+        """.stripIndent()
+        assertNoViolations(SOURCE)
+    }
+
+    @Test
+    void asSetNestedInsideSwitchOrTryOfBlock_NoViolations() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    expect:
+                    switch (kind) {
+                        case 'a':
+                            crew as Set == expectedCrew as Set
+                    }
+                    try {
+                        cargo as Set == expectedCargo as Set
+                    } finally {
+                        done()
+                    }
+                }
+            }
+        '''.stripIndent()
+        assertNoViolations(SOURCE)
+    }
 
     @Test
     void plainSetVariables_NoCoercion_NoViolations() {
