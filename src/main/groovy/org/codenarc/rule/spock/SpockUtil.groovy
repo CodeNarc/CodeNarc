@@ -34,6 +34,7 @@ import org.codehaus.groovy.ast.stmt.AssertStatement
 import org.codehaus.groovy.ast.stmt.BlockStatement
 import org.codehaus.groovy.ast.stmt.ExpressionStatement
 import org.codehaus.groovy.ast.stmt.Statement
+import org.codenarc.util.AstUtil
 import org.codenarc.util.WildcardPattern
 
 import java.util.regex.Pattern
@@ -98,6 +99,14 @@ class SpockUtil {
         var method = variableAndMethod.v2
         // Heuristic: assume that methods whose name matches BOOLEAN_METHOD_PATTERNS return a boolean
         return method != null && BOOLEAN_METHOD_PATTERNS.any { it -> method.value.toString().matches(it) }
+    }
+
+    /**
+     * @param expression - the expression to inspect, may be null
+     * @return true if the expression is an equality comparison: <code>a == b</code>
+     */
+    static boolean isEqualityExpression(Expression expression) {
+        return AstUtil.isBinaryExpressionType(expression, '==')
     }
 
     static boolean isImplicitAssertBlock(String label) {
