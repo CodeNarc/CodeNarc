@@ -262,6 +262,91 @@ class FilesystemSourceAnalyzerTest extends AbstractTestCase {
     }
 
     @Test
+    void test_threads_DefaultsToOneLessThanTheNumberOfAvailableProcessors() {
+        assert analyzer.threads == Math.max(1, Runtime.runtime.availableProcessors() - 1)
+    }
+
+    @Test
+    void test_analyze_ResultsAreTheSameWithAnyNumberOfThreads(@TempDir File tempDir) {
+        List<String> paths = ['Top.groovy', 'notes.txt', 'onlytext/readme.txt']
+        ('a'..'e').each { dir ->
+            (1..8).each { n -> paths << "$dir/File${n}.groovy".toString() << "$dir/sub/Nested${n}.groovy".toString() }
+        }
+        createFiles(tempDir, paths)
+        new File(tempDir, 'empty').mkdirs()
+        analyzer.baseDirectory = tempDir.path
+
+        def expected = analyzeWithThreads(1)
+        assert expected.paths.size() == 1 + 5 + 5 + 80     // Top.groovy, 5 dirs, 5 subdirs, 80 files
+        assert !expected.paths.contains('empty') && !expected.paths.contains('onlytext')
+        assert expected.violations.size() == 81
+
+        [2, 4, 16].each { threads ->
+            assert analyzeWithThreads(threads) == expected
+        }
+    }
+
+    @Test
+    void test_analyze_OneThread_AnalyzesOnTheCallingThread() {
+        Set<String> threadNames = Collections.synchronizedSet([] as Set)
+        ruleSet = new ListRuleSet([new StubRule(applyToClosure: { sourceCode, violations -> threadNames << Thread.currentThread().name })])
+        analyzer.baseDirectory = BASE_DIR
+        analyzer.threads = 1
+
+        analyzer.analyze(ruleSet)
+        assert threadNames == [Thread.currentThread().name] as Set
+    }
+
+    @Test
+    void test_analyze_MultipleThreads_AnalyzesOnPoolThreads() {
+        Set<String> threadNames = Collections.synchronizedSet([] as Set)
+        ruleSet = new ListRuleSet([new StubRule(applyToClosure: { sourceCode, violations -> threadNames << Thread.currentThread().name })])
+        analyzer.baseDirectory = BASE_DIR
+        analyzer.threads = 4
+
+        analyzer.analyze(ruleSet)
+        assert threadNames && threadNames.every { name -> name.startsWith('CodeNarc-analyzer-') }
+        assertNoAnalyzerThreadsRemain()
+    }
+
+    @Test
+    void test_analyze_MultipleThreads_RuleThrowsForOneFile_OnlyThatFileIsSkipped(@TempDir File tempDir) {
+        createFiles(tempDir, ['A.groovy', 'B.groovy', 'Bad.groovy', 'sub/C.groovy', 'sub/D.groovy', 'other/Bad.groovy'])
+        ruleSet = new ListRuleSet([new StubRule(applyToClosure: { sourceCode, violations ->
+            if (sourceCode.name == 'Bad.groovy') {
+                throw new IllegalStateException('bad file')
+            }
+        })])
+        analyzer.baseDirectory = tempDir.path
+        analyzer.threads = 4
+
+        def results = analyzer.analyze(ruleSet)
+        assert resultsPaths(results) == ['A.groovy', 'B.groovy', 'sub', 'sub/C.groovy', 'sub/D.groovy']
+        assertNoAnalyzerThreadsRemain()
+    }
+
+    @Test
+    void test_analyze_MultipleThreads_failOnError_ReportsTheFirstFailingFileInOrder(@TempDir File tempDir) {
+        createFiles(tempDir, (1..20).collect { n -> "File${String.format('%02d', n)}.groovy".toString() })
+        ruleSet = new ListRuleSet([new StubRule(applyToClosure: { sourceCode, violations ->
+            if (sourceCode.name == 'File05.groovy') {
+                sleep(200)      // File15.groovy fails first
+                throw new IllegalStateException('first')
+            }
+            if (sourceCode.name == 'File15.groovy') {
+                throw new IllegalStateException('second')
+            }
+        })])
+        analyzer.baseDirectory = tempDir.path
+        analyzer.threads = 8
+        analyzer.failOnError = true
+
+        def message = shouldFail(AnalyzerException) { analyzer.analyze(ruleSet) }
+        assert message.contains('File05.groovy') && message.contains('first')
+        assertNoAnalyzerThreadsRemain()
+    }
+
+    @Test
     void test_getSourceDirectories_ReturnsListWithBaseDirectory() {
         analyzer.baseDirectory = BASE_DIR
         assert analyzer.sourceDirectories == [BASE_DIR]
@@ -302,5 +387,32 @@ class FilesystemSourceAnalyzerTest extends AbstractTestCase {
 
     private List childResultsClasses(Results results) {
         results.children*.getClass()
+    }
+
+    private Map analyzeWithThreads(int threads) {
+        analyzer.threads = threads
+        def results = analyzer.analyze(new ListRuleSet([new FakePathRule()]))
+        [paths: resultsPaths(results), violations: results.violations*.message]
+    }
+
+    private static void createFiles(File baseDir, List<String> paths) {
+        paths.each { path ->
+            def file = new File(baseDir, path)
+            file.parentFile.mkdirs()
+            file.text = 'def x'
+        }
+    }
+
+    // The pool's threads end asynchronously after shutdown, so allow them a moment
+    private static void assertNoAnalyzerThreadsRemain() {
+        long deadline = System.currentTimeMillis() + 5000
+        while (analyzerThreads() && System.currentTimeMillis() < deadline) {
+            sleep(10)
+        }
+        assert analyzerThreads() == []
+    }
+
+    private static List<Thread> analyzerThreads() {
+        Thread.allStackTraces.keySet().findAll { thread -> thread.name.startsWith('CodeNarc-analyzer-') && thread.alive } as List
     }
 }

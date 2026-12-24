@@ -17,6 +17,8 @@ package org.codenarc.rule
 
 import org.codenarc.source.SourceCode
 
+import java.util.concurrent.atomic.AtomicInteger
+
 /**
  * Test-specific Rule implementation that maintains count of how many times it has been applied.
  *
@@ -25,7 +27,11 @@ import org.codenarc.source.SourceCode
 class FakeCountRule extends AbstractRule {
     String name = 'FakeCountRule'
     int priority = 2
-    int count = 0
+    private final AtomicInteger counter = new AtomicInteger()    // the rule may be applied concurrently
+
+    int getCount() {
+        counter.get()
+    }
 
     /**
      * Increment count and add no violations
@@ -33,6 +39,6 @@ class FakeCountRule extends AbstractRule {
      */
     @Override
     void applyTo(SourceCode sourceCode, List<Violation> violations) {
-        count ++
+        counter.incrementAndGet()
     }
 }
