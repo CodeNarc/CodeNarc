@@ -49,6 +49,35 @@ class UnsafeImplementationAsMapRuleTest extends AbstractRuleTestCase<UnsafeImple
     }
 
     @Test
+    void testMapLiteralCastToMap_NoViolations() {
+        assertNoViolations('''
+            def groups = [groups: groupIds] as Map
+            def empty = [:] as Map
+            def typed = [a: 1] as Map<String, Integer>
+            def alsoTyped = [a: 1] as java.util.Map
+        ''')
+    }
+
+    @Test
+    void testMapLiteralCastToOtherInterfaceImplementedByLinkedHashMap_NoViolations() {
+        assertNoViolations('''
+            def serializable = [a: 1] as Serializable
+            def cloneable = [a: 1] as Cloneable
+        ''')
+    }
+
+    @Test
+    void testMapLiteralCastToInterfaceNotImplementedByLinkedHashMap_Violation() {
+        assertInlineViolations("""
+            interface Stoppable extends Serializable {
+                void stop()
+            }
+
+            [:] as Stoppable      ${violation('Stoppable', 'stop')}
+        """)
+    }
+
+    @Test
     void testTestSourcesNotCheckedByDefault() {
         sourceCodePath = '/where/ever/WhateverTest.groovy'
         assertNoViolations(removeInlineViolations(SOURCE_WITH_SINGLE_VIOLATION))

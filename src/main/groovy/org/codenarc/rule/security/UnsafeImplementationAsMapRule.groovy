@@ -15,6 +15,8 @@
  */
 package org.codenarc.rule.security
 
+import org.codehaus.groovy.ast.ClassHelper
+import org.codehaus.groovy.ast.ClassNode
 import org.codehaus.groovy.ast.expr.CastExpression
 import org.codehaus.groovy.ast.expr.ConstantExpression
 import org.codehaus.groovy.ast.expr.MapExpression
@@ -45,7 +47,8 @@ class UnsafeImplementationAsMapAstVisitor extends AbstractAstVisitor<UnsafeImple
 
     @Override
     void visitCastExpression(CastExpression cast) {
-        if (isFirstVisit(cast) && cast.type.isInterface() && cast.expression instanceof MapExpression) {
+        if (isFirstVisit(cast) && cast.type.isInterface() && cast.expression instanceof MapExpression
+                && !isImplementedByMapLiteral(cast.type)) {
             def interfaceMethods = cast.type.abstractMethods*.name as Set
             def implementedMethods = getMethodsImplementedByCoercion(cast.expression)
             def unimplementedMethods = (interfaceMethods - implementedMethods).sort()
@@ -56,6 +59,12 @@ class UnsafeImplementationAsMapAstVisitor extends AbstractAstVisitor<UnsafeImple
                     ' an UnsupportedOperationException, which is likely not intended.')
             }
         }
+    }
+
+    // A map literal is already a LinkedHashMap, so casting it to an interface that LinkedHashMap implements
+    // (e.g. Map) does not create a map-to-interface coercion, and cannot produce an incomplete implementation.
+    private static boolean isImplementedByMapLiteral(ClassNode interfaceType) {
+        ClassHelper.make(LinkedHashMap).implementsInterface(interfaceType)
     }
 
     private List<String> getMethodsImplementedByCoercion(MapExpression methodMap) {
