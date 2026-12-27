@@ -59,6 +59,7 @@ class UnsafeImplementationAsMapAstVisitor extends AbstractAstVisitor<UnsafeImple
                     ' an UnsupportedOperationException, which is likely not intended.')
             }
         }
+        super.visitCastExpression(cast)
     }
 
     // A map literal is already a LinkedHashMap, so casting it to an interface that LinkedHashMap implements

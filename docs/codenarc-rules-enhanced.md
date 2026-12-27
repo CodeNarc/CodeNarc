@@ -73,6 +73,15 @@ Example of violations:
     //not all MouseListener methods are implemented which can lead to UnsupportedOperationException-s
 ```
 
+This rule does not report a map literal cast to `Map` (or to any other interface that `LinkedHashMap` implements), because
+a map literal is already a `LinkedHashMap`. Casts to other `Map` interfaces, such as `SortedMap`, are still reported.
+
+Example of code that does not cause a violation:
+
+```
+    [a: 1] as Map
+```
+
 
 ## MissingOverrideAnnotation Rule
 

@@ -55,6 +55,7 @@ class UnsafeImplementationAsMapRuleTest extends AbstractRuleTestCase<UnsafeImple
             def empty = [:] as Map
             def typed = [a: 1] as Map<String, Integer>
             def alsoTyped = [a: 1] as java.util.Map
+            def javaStyleCast = (Map) [a: 1]
         ''')
     }
 
@@ -75,6 +76,35 @@ class UnsafeImplementationAsMapRuleTest extends AbstractRuleTestCase<UnsafeImple
 
             [:] as Stoppable      ${violation('Stoppable', 'stop')}
         """)
+    }
+
+    @Test
+    void testMapLiteralCastToSubInterfaceOfMap_Violations() {
+        // The full list of missing methods depends on the JDK version, so only check for the interface name
+        assertInlineViolations('''
+            def sorted = [a: 1] as SortedMap                                    #java.util.SortedMap are not implemented
+            def concurrent = [a: 1] as java.util.concurrent.ConcurrentMap       #java.util.concurrent.ConcurrentMap are not implemented
+        ''')
+    }
+
+    @Test
+    void testNestedWithinAnotherCast_Violations() {
+        assertInlineViolations("""
+            def withinMap = [x: [:] as Runnable] as Map                     ${violation('java.lang.Runnable', 'run')}
+            def withinObject = ([:] as Runnable) as Object                  ${violation('java.lang.Runnable', 'run')}
+            def withinClosure = [run: { [:] as Runnable }] as Runnable      ${violation('java.lang.Runnable', 'run')}
+            def withinIncompleteCoercion = [                                ${violation('java.util.Enumeration', 'hasMoreElements')}
+                nextElement: { [:] as Runnable }                            ${violation('java.lang.Runnable', 'run')}
+            ] as Enumeration
+        """)
+    }
+
+    @Test
+    void testNestedWithinAnotherCast_NoViolations() {
+        assertNoViolations('''
+            def withinMap = [x: [run: { }] as Runnable] as Map
+            def nestedMaps = [x: [a: 1] as Map] as Map
+        ''')
     }
 
     @Test
