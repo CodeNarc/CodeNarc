@@ -18,6 +18,7 @@ package org.codenarc.analyzer
 import static org.codenarc.test.TestUtil.assertEqualSets
 import static org.codenarc.test.TestUtil.shouldFail
 import static org.codenarc.test.TestUtil.shouldFailWithMessageContaining
+import static org.junit.jupiter.api.Assumptions.assumeTrue
 
 import org.codenarc.results.DirectoryResults
 import org.codenarc.results.FileResults
@@ -31,6 +32,8 @@ import org.codenarc.source.SourceString
 import org.codenarc.test.AbstractTestCase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+
+import java.nio.file.Files
 
 /**
  * Tests for FilesystemSourceAnalyzer.
@@ -347,6 +350,38 @@ class FilesystemSourceAnalyzerTest extends AbstractTestCase {
     }
 
     @Test
+    void test_analyze_BrokenSymbolicLink_NotMatchingIncludes_IsIgnored(@TempDir File tempDir) {
+        createFiles(tempDir, ['A.groovy', 'sub/B.groovy'])
+        createBrokenSymbolicLink(tempDir, 'bin/python3.12')
+        analyzer.baseDirectory = tempDir.path
+        analyzer.failOnError = true
+
+        def results = analyzer.analyze(ruleSet)
+        assert resultsPaths(results) == ['A.groovy', 'sub', 'sub/B.groovy']
+    }
+
+    @Test
+    void test_analyze_BrokenSymbolicLink_MatchingIncludes_OnlyThatFileIsSkipped(@TempDir File tempDir) {
+        createFiles(tempDir, ['A.groovy', 'sub/B.groovy'])
+        createBrokenSymbolicLink(tempDir, 'Broken.groovy')
+        analyzer.baseDirectory = tempDir.path
+
+        def results = analyzer.analyze(ruleSet)
+        assert resultsPaths(results) == ['A.groovy', 'sub', 'sub/B.groovy']
+    }
+
+    @Test
+    void test_analyze_BrokenSymbolicLink_MatchingIncludes_failOnError_ThrowsException(@TempDir File tempDir) {
+        createFiles(tempDir, ['A.groovy'])
+        createBrokenSymbolicLink(tempDir, 'Broken.groovy')
+        analyzer.baseDirectory = tempDir.path
+        analyzer.failOnError = true
+
+        def message = shouldFail(AnalyzerException) { analyzer.analyze(ruleSet) }
+        assert message.contains('Broken.groovy')
+    }
+
+    @Test
     void test_getSourceDirectories_ReturnsListWithBaseDirectory() {
         analyzer.baseDirectory = BASE_DIR
         assert analyzer.sourceDirectories == [BASE_DIR]
@@ -400,6 +435,17 @@ class FilesystemSourceAnalyzerTest extends AbstractTestCase {
             def file = new File(baseDir, path)
             file.parentFile.mkdirs()
             file.text = 'def x'
+        }
+    }
+
+    private static void createBrokenSymbolicLink(File baseDir, String path) {
+        def link = new File(baseDir, path)
+        link.parentFile.mkdirs()
+        try {
+            Files.createSymbolicLink(link.toPath(), new File(baseDir, 'DoesNotExist').toPath())
+        }
+        catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "Symbolic links are not supported: $e")     // e.g. Windows without the required privilege
         }
     }
 

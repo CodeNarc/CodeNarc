@@ -31,10 +31,10 @@ class SourceFile extends AbstractSourceCode {
 
     /**
      * Construct a new instance for the file at the specified path
-     * @param path - the path of the file; must not be null or empty
+     * @param file - the file; must not be null
      */
     SourceFile(File file) {
-        assert file
+        assert file != null     // Not just "assert file": as of Groovy 5, a File that does not exist evaluates to false
         this.file = file
         this.path = normalizePath(file.path)
         this.suppressionAnalyzer = new SuppressionAnalyzer(this)

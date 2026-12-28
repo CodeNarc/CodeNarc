@@ -49,6 +49,14 @@ class SourceFileTest extends AbstractTestCase {
     }
 
     @Test
+    void testConstructor_FileDoesNotExist() {
+        // As of Groovy 5, a File that does not exist evaluates to false
+        def missingFile = new SourceFile(new File('src/test/resources/NoSuchFile.groovy'))
+        assert missingFile.name == 'NoSuchFile.groovy'
+        assert missingFile.path == 'src/test/resources/NoSuchFile.groovy'
+    }
+
+    @Test
     void testGetName() {
         assert sourceFile.getName() == 'SampleFile.groovy'
     }
