@@ -20,7 +20,8 @@ package org.codenarc.rule.spock
  * over declaring it on the variable, <code>IOException e = thrown()</code>. A declaration that names the
  * type in both places, <code>IOException e = thrown(IOException)</code>, is reported as well.
  *
- * This is a code style rule, not a correctness rule: both forms behave the same at runtime.
+ * This is a code style rule, not a correctness rule: both forms expect the same exception; a typed variable only
+ * additionally restricts later reassignment.
  *
  * This rule is the mirror of {@link SpockUseTypedThrownRule}; enable only one of them. See
  * {@link AbstractSpockDeclarationStyleAstVisitor} for which declarations neither rule reports.

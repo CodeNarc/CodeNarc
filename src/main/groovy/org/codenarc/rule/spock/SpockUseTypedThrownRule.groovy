@@ -19,7 +19,8 @@ package org.codenarc.rule.spock
  * Prefer declaring the expected exception type on the variable, <code>IOException e = thrown()</code>,
  * over passing it to <code>thrown()</code>, <code>def e = thrown(IOException)</code>.
  *
- * This is a code style rule, not a correctness rule: both forms behave the same at runtime.
+ * This is a code style rule, not a correctness rule: both forms expect the same exception; a typed variable only
+ * additionally restricts later reassignment.
  *
  * This rule is the mirror of {@link SpockUseUntypedThrownRule}; enable only one of them. A declaration
  * that names the type in both places, <code>IOException e = thrown(IOException)</code>, is not reported

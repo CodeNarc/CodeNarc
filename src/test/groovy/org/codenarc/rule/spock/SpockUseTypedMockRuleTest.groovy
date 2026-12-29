@@ -204,6 +204,64 @@ class SpockUseTypedMockRuleTest extends AbstractRuleTestCase<SpockUseTypedMockRu
     }
 
     @Test
+    void spyOnConstantLikeName_NoViolations() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    def a = Spy(INSTANCE)
+                    def b = Spy(Singleton.INSTANCE)
+                    def c = Spy(Color.RED) { name() >> 'red' }
+                    def d = GroovySpy(Singleton.INSTANCE)
+                    def e = Spy(URL)
+                    def f = Spy(Outer.URL)
+
+                    expect:
+                    a
+                }
+            }
+        '''.stripIndent()
+        assertNoViolations(SOURCE)
+    }
+
+    @Test
+    void allCapsTypeThatCannotBeAConstant_IsReported() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    def a = Spy(java.net.URL)
+                    def b = Spy(Outer.URL.class)
+                    def c = Mock(URL)
+                    def d = Stub(Outer.URL)
+                    def e = Spy(X)
+
+                    expect:
+                    a
+                }
+            }
+        '''.stripIndent()
+        assertViolations(SOURCE,
+            [line: 5, source: 'def a = Spy(java.net.URL)', message: message('java.net.URL', 'a', 'Spy')],
+            [line: 6, source: 'def b = Spy(Outer.URL.class)', message: message('Outer.URL', 'b', 'Spy')],
+            [line: 7, source: 'def c = Mock(URL)', message: message('URL', 'c', 'Mock')],
+            [line: 8, source: 'def d = Stub(Outer.URL)', message: message('Outer.URL', 'd', 'Stub')],
+            [line: 9, source: 'def e = Spy(X)', message: message('X', 'e', 'Spy')])
+    }
+
+    @Test
+    void nestedSpecificationClass_IsChecked() {
+        final SOURCE = '''
+            class Outer {
+                static class InnerSpec extends spock.lang.Specification {
+                    def subscriber = Mock(Subscriber)
+                }
+            }
+        '''.stripIndent()
+        assertSingleViolation(SOURCE, 4, 'def subscriber = Mock(Subscriber)', message('Subscriber', 'subscriber', 'Mock'))
+    }
+
+    @Test
     void onlySpecificationClasses_AreChecked() {
         final SOURCE = '''
             class MyTest {

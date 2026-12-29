@@ -28,6 +28,7 @@ import org.codehaus.groovy.ast.expr.ConstantExpression
 import org.codehaus.groovy.ast.expr.DeclarationExpression
 import org.codehaus.groovy.ast.expr.Expression
 import org.codehaus.groovy.ast.expr.MethodCallExpression
+import org.codehaus.groovy.ast.expr.PropertyExpression
 import org.codehaus.groovy.ast.expr.TupleExpression
 import org.codehaus.groovy.ast.expr.VariableExpression
 import org.codehaus.groovy.ast.stmt.AssertStatement
@@ -58,6 +59,9 @@ class SpockUtil {
     static final List<String> FIXTURE_METHOD_NAMES = ['setup', 'cleanup', 'setupSpec', 'cleanupSpec']
 
     static final List<String> MOCK_FACTORY_METHODS = ['Mock', 'Stub', 'Spy', 'GroovyMock', 'GroovyStub', 'GroovySpy']
+
+    // The mock factory methods that also take an instance to spy on, as in Spy(instance)
+    static final List<String> INSTANCE_ACCEPTING_SPY_METHODS = ['Spy', 'GroovySpy']
 
     private static final List<Pattern> BOOLEAN_METHOD_PATTERNS = [
         ~/^is(\p{Lu}.*)?/,
@@ -306,6 +310,87 @@ class SpockUtil {
         }
         ClassNode typeArgument = findClassArgument(mockExpression as MethodCallExpression)
         return typeArgument ?: declaredType
+    }
+
+    /**
+     * At the CONVERSION compiler phase a class literal is not resolved yet: a bare type name is a
+     * VariableExpression, a qualified one a chain of PropertyExpressions, and <code>Foo.class</code> a
+     * PropertyExpression whose property is 'class'.
+     *
+     * A name counts as a type when its last part starts with an upper-case letter and has no underscore;
+     * a name such as <code>EXPECTED_TYPE</code> is taken to be a constant that holds a class.
+     *
+     * @param expression - the expression to inspect
+     * @return the class literal as written, e.g. 'Foo' or 'java.io.IOException', or null if the expression
+     *         is not a class literal
+     */
+    static String classLiteralName(Expression expression) {
+        if (expression instanceof ClassExpression) {
+            return (expression as ClassExpression).type.toString(false)
+        }
+        if (isDotClass(expression)) {
+            return classLiteralName((expression as PropertyExpression).objectExpression)
+        }
+        String name = qualifiedName(expression)
+        return name != null && isTypeName(simpleName(name)) ? name : null
+    }
+
+    /**
+     * Guess whether a name that {@link #classLiteralName} accepts is rather a constant, as in
+     * <code>Spy(INSTANCE)</code>, <code>Spy(Singleton.INSTANCE)</code> or <code>Spy(Color.RED)</code>.
+     * An all-caps last part is taken to be a constant, unless it is qualified by a package, as in
+     * <code>java.net.URL</code>. So a bare or nested all-caps type, <code>URL</code> or <code>Outer.URL</code>,
+     * is taken to be a constant too.
+     *
+     * @param expression - the expression to inspect
+     * @return true if the expression is a name that looks like a constant rather than a type
+     */
+    static boolean isConstantLike(Expression expression) {
+        if (expression instanceof ClassExpression || isDotClass(expression)) {
+            return false
+        }
+        String name = qualifiedName(expression)
+        if (name == null) {
+            return false
+        }
+        String lastPart = simpleName(name)
+        if (lastPart.length() < 2 || lastPart != lastPart.toUpperCase()) {
+            return false
+        }
+        int separator = name.lastIndexOf('.')
+        return separator < 0 || Character.isUpperCase(simpleName(name.substring(0, separator)).charAt(0))
+    }
+
+    /**
+     * @param typeName - a type name, simple or qualified
+     * @return the part after the last '.' or '$'
+     */
+    static String simpleName(String typeName) {
+        return typeName.substring(Math.max(typeName.lastIndexOf('.'), typeName.lastIndexOf('$')) + 1)
+    }
+
+    private static boolean isDotClass(Expression expression) {
+        return expression instanceof PropertyExpression && (expression as PropertyExpression).propertyAsString == 'class'
+    }
+
+    private static boolean isTypeName(String simpleName) {
+        return Character.isUpperCase(simpleName.charAt(0)) && !simpleName.contains('_')
+    }
+
+    private static String qualifiedName(Expression expression) {
+        if (expression instanceof VariableExpression) {
+            VariableExpression variable = expression as VariableExpression
+            return variable.thisExpression || variable.superExpression ? null : variable.name
+        }
+        if (expression instanceof PropertyExpression) {
+            PropertyExpression property = expression as PropertyExpression
+            if (property.safe || property.spreadSafe || !(property.property instanceof ConstantExpression)) {
+                return null
+            }
+            String qualifier = qualifiedName(property.objectExpression)
+            return qualifier != null ? "${qualifier}.${property.propertyAsString}" : null
+        }
+        return null
     }
 
     private static ClassNode findSuperClassInSameSourceUnit(ClassNode classNode, ModuleNode module) {

@@ -18,14 +18,11 @@ package org.codenarc.rule.spock
 import org.codehaus.groovy.ast.ASTNode
 import org.codehaus.groovy.ast.ClassNode
 import org.codehaus.groovy.ast.FieldNode
-import org.codehaus.groovy.ast.expr.ClassExpression
 import org.codehaus.groovy.ast.expr.ClosureExpression
-import org.codehaus.groovy.ast.expr.ConstantExpression
 import org.codehaus.groovy.ast.expr.DeclarationExpression
 import org.codehaus.groovy.ast.expr.Expression
 import org.codehaus.groovy.ast.expr.MapExpression
 import org.codehaus.groovy.ast.expr.MethodCallExpression
-import org.codehaus.groovy.ast.expr.PropertyExpression
 import org.codehaus.groovy.ast.expr.TupleExpression
 import org.codehaus.groovy.ast.expr.VariableExpression
 
@@ -40,7 +37,7 @@ import org.codehaus.groovy.ast.expr.VariableExpression
  * every field whose initializer is a call to one of {@link #getFactoryMethodNames()} as
  * {@link DeclarationStyle#TYPED}, {@link DeclarationStyle#UNTYPED}, or neither, and reports the
  * declarations of {@link #getViolatingStyle()}. Because the classification is shared, the two rules of a
- * pair are exact complements: a declaration is reported by at most one of them.
+ * pair are mutually exclusive: a declaration is reported by at most one of them.
  *
  * A declaration is only classified when it can be rewritten into the other style without changing its
  * meaning:
@@ -87,6 +84,14 @@ abstract class AbstractSpockDeclarationStyleAstVisitor<R extends AbstractSpockRu
         false
     }
 
+    /**
+     * @return the names of the factory methods that also take an instance rather than a type, such as
+     *         <code>Spy(instance)</code>
+     */
+    protected List<String> getInstanceAcceptingMethodNames() {
+        []
+    }
+
     @Override
     protected void visitClassEx(ClassNode node) {
         super.visitClassEx(node)
@@ -110,17 +115,36 @@ abstract class AbstractSpockDeclarationStyleAstVisitor<R extends AbstractSpockRu
     }
 
     private void checkDeclaration(ASTNode node, String variableName, boolean dynamicTyped, ClassNode declaredType, Expression initializer) {
-        if (!(initializer instanceof MethodCallExpression)) {
+        FactoryCall call = factoryCall(initializer)
+        if (call == null) {
             return
         }
-        MethodCallExpression call = initializer as MethodCallExpression
+        Expression positionalArgument = call.positionalArgument
+        String typeArgument = positionalArgument ? SpockUtil.classLiteralName(positionalArgument) : null
+        if (positionalArgument && (typeArgument == null || isInstanceArgument(call.methodName, positionalArgument))) {
+            return
+        }
+
+        DeclarationStyle style = classify(dynamicTyped, declaredType, typeArgument)
+        if (style != null && style == violatingStyle) {
+            String typeName = typeArgument ?: declaredType.toString(false)
+            addViolation(node, violationMessage(style, variableName, typeName, call.methodName, call.hasOptions))
+        }
+    }
+
+    /**
+     * @return the factory method call, or null if the expression is not an unqualified call to one of the
+     *         factory methods with at most one positional argument and only accepted options
+     */
+    private FactoryCall factoryCall(Expression expression) {
+        if (!(expression instanceof MethodCallExpression)) {
+            return null
+        }
+        MethodCallExpression call = expression as MethodCallExpression
         String methodName = SpockUtil.getMethodName(call)
-        if (!call.implicitThis || !(methodName in factoryMethodNames)) {
-            return
-        }
         // Named arguments alone, Mock(name: 'x'), are a TupleExpression; mixed with positional ones an ArgumentListExpression
-        if (!(call.arguments instanceof TupleExpression)) {
-            return
+        if (!call.implicitThis || !(methodName in factoryMethodNames) || !(call.arguments instanceof TupleExpression)) {
+            return null
         }
         List<Expression> arguments = (call.arguments as TupleExpression).expressions
         List<Expression> positionalArguments = []
@@ -138,18 +162,13 @@ abstract class AbstractSpockDeclarationStyleAstVisitor<R extends AbstractSpockRu
         }
         boolean hasOptions = mapCount > 0 || hasClosure
         if (positionalArguments.size() > 1 || mapCount > 1 || (hasOptions && !acceptingOptions)) {
-            return
+            return null
         }
-        String typeArgument = positionalArguments ? classLiteralName(positionalArguments[0]) : null
-        if (positionalArguments && typeArgument == null) {
-            return
-        }
+        return new FactoryCall(methodName: methodName, positionalArgument: positionalArguments ? positionalArguments[0] : null, hasOptions: hasOptions)
+    }
 
-        DeclarationStyle style = classify(dynamicTyped, declaredType, typeArgument)
-        if (style != null && style == violatingStyle) {
-            String typeName = typeArgument ?: declaredType.toString(false)
-            addViolation(node, violationMessage(style, variableName, typeName, methodName, hasOptions))
-        }
+    private boolean isInstanceArgument(String methodName, Expression argument) {
+        return methodName in instanceAcceptingMethodNames && SpockUtil.isConstantLike(argument)
     }
 
     private static DeclarationStyle classify(boolean dynamicTyped, ClassNode declaredType, String typeArgument) {
@@ -160,7 +179,7 @@ abstract class AbstractSpockDeclarationStyleAstVisitor<R extends AbstractSpockRu
         if (declaredType.usingGenerics || declaredTypeName in OBJECT_TYPE_NAMES) {
             return null
         }
-        if (typeArgument != null && simpleName(typeArgument) != simpleName(declaredTypeName)) {
+        if (typeArgument != null && SpockUtil.simpleName(typeArgument) != SpockUtil.simpleName(declaredTypeName)) {
             return null
         }
         return DeclarationStyle.TYPED
@@ -174,52 +193,9 @@ abstract class AbstractSpockDeclarationStyleAstVisitor<R extends AbstractSpockRu
             "Pass the type to the method: 'def ${variableName} = ${withType}' instead of declaring it on the variable"
     }
 
-    /**
-     * At the CONVERSION compiler phase a class literal is not resolved yet: a bare type name is a
-     * VariableExpression, a qualified one a chain of PropertyExpressions, and <code>Foo.class</code> a
-     * PropertyExpression whose property is 'class'.
-     *
-     * @return the class literal as written, or null if the expression is not a class literal
-     */
-    private static String classLiteralName(Expression expression) {
-        if (expression instanceof ClassExpression) {
-            return (expression as ClassExpression).type.toString(false)
-        }
-        if (expression instanceof PropertyExpression) {
-            PropertyExpression property = expression as PropertyExpression
-            if (property.propertyAsString == 'class') {
-                return classLiteralName(property.objectExpression)
-            }
-        }
-        String name = qualifiedName(expression)
-        return name != null && isTypeName(simpleName(name)) ? name : null
-    }
-
-    /**
-     * A type name starts with an upper-case letter; a name with an underscore, such as
-     * <code>EXPECTED_TYPE</code>, is taken to be a constant that holds a class rather than a class literal.
-     */
-    private static boolean isTypeName(String simpleName) {
-        return Character.isUpperCase(simpleName.charAt(0)) && !simpleName.contains('_')
-    }
-
-    private static String qualifiedName(Expression expression) {
-        if (expression instanceof VariableExpression) {
-            VariableExpression variable = expression as VariableExpression
-            return variable.thisExpression || variable.superExpression ? null : variable.name
-        }
-        if (expression instanceof PropertyExpression) {
-            PropertyExpression property = expression as PropertyExpression
-            if (property.safe || property.spreadSafe || !(property.property instanceof ConstantExpression)) {
-                return null
-            }
-            String qualifier = qualifiedName(property.objectExpression)
-            return qualifier != null ? "${qualifier}.${property.propertyAsString}" : null
-        }
-        return null
-    }
-
-    private static String simpleName(String typeName) {
-        return typeName.substring(Math.max(typeName.lastIndexOf('.'), typeName.lastIndexOf('$')) + 1)
+    private static class FactoryCall {
+        String methodName
+        Expression positionalArgument
+        boolean hasOptions
     }
 }

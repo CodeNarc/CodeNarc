@@ -20,7 +20,7 @@ import org.codenarc.source.SourceString
 import org.junit.jupiter.api.Test
 
 /**
- * Tests that the typed/untyped Spock declaration rules are exact complements: SpockUseTypedThrown /
+ * Tests that the typed/untyped Spock declaration rules are mutually exclusive: SpockUseTypedThrown /
  * SpockUseUntypedThrown and SpockUseTypedMock / SpockUseUntypedMock never both report a declaration.
  *
  * @author Leonard Bruenings
@@ -73,16 +73,16 @@ class SpockDeclarationStyleMirrorRulesTest {
     '''.stripIndent()
 
     @Test
-    void thrownRules_AreExactComplements() {
-        assertComplements(new SpockUseTypedThrownRule(enabled: true), new SpockUseUntypedThrownRule(enabled: true), THROWN_SOURCE, [8], [9, 10])
+    void thrownRules_AreMutuallyExclusive() {
+        assertMutuallyExclusive(new SpockUseTypedThrownRule(enabled: true), new SpockUseUntypedThrownRule(enabled: true), THROWN_SOURCE, [8], [9, 10])
     }
 
     @Test
-    void mockRules_AreExactComplements() {
-        assertComplements(new SpockUseTypedMockRule(enabled: true), new SpockUseUntypedMockRule(enabled: true), MOCK_SOURCE, [3, 8, 15], [4, 9, 10, 16])
+    void mockRules_AreMutuallyExclusive() {
+        assertMutuallyExclusive(new SpockUseTypedMockRule(enabled: true), new SpockUseUntypedMockRule(enabled: true), MOCK_SOURCE, [3, 8, 15], [4, 9, 10, 16])
     }
 
-    private static void assertComplements(Rule typedRule, Rule untypedRule, String source,
+    private static void assertMutuallyExclusive(Rule typedRule, Rule untypedRule, String source,
             List<Integer> typedRuleLines, List<Integer> untypedRuleLines) {
         List<Integer> typedLines = violationLines(typedRule, source)
         List<Integer> untypedLines = violationLines(untypedRule, source)

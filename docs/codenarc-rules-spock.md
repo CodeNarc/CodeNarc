@@ -558,26 +558,29 @@ Example of violations:
 | specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
 
 
-## SpockUseTypedMock Rule
+## SpockUseTypedMock Rule (disabled)
 
 *Since CodeNarc 4.1.0*
 
 **NOTE:** This rule is disabled by default (i.e., by setting its *enabled* property to *false*), because it enforces one of two equivalent styles.
-To use it, enable either this rule or [SpockUseUntypedMock](#spockuseuntypedmock-rule), but not both.
+To use it, enable either this rule or [SpockUseUntypedMock](#spockuseuntypedmock-rule-disabled), but not both.
 
 Spock takes the type of a mock either from a class argument, `def subscriber = Mock(Subscriber)`, or from the declared type of the variable it is assigned to, `Subscriber subscriber = Mock()`.
 This rule enforces the second, typed form, which gives the IDE and the static type checker the type of the variable.
-This is a code style rule, not a correctness rule: both forms behave the same at runtime, and the rule only makes a code base consistent.
+This is a code style rule, not a correctness rule: both forms create the same mock, and the rule only makes a code base consistent.
+The only difference is that a typed variable restricts what can later be assigned to it.
 It applies to `Mock`, `Stub`, `Spy`, `GroovyMock`, `GroovyStub` and `GroovySpy`, in fields and local variables alike.
 
-This rule conflicts with [SpockUseUntypedMock](#spockuseuntypedmock-rule), which enforces the opposite form.
-Enable only one of them: the two rules are exact complements, so a declaration is never reported by both.
+This rule conflicts with [SpockUseUntypedMock](#spockuseuntypedmock-rule-disabled), which enforces the opposite form.
+Enable only one of them: the two rules are mutually exclusive, so a declaration is never reported by both.
 
 A declaration is only reported when it can be rewritten without changing its meaning, that is when it is declared without a type (`def`, `var` or a bare `final`) and the factory method is called without a receiver and with exactly one class argument.
 Named arguments such as `name:` or `constructorArgs:` and an initializer closure do not matter, because Spock has a typed overload for each of them: `def logger = Mock(Logger) { info(_) >> null }` becomes `Logger logger = Mock { info(_) >> null }`.
 A call with an argument that is not a class literal, such as `Spy(instance)`, is not reported.
-A declaration that already has a type, such as `Subscriber subscriber = Mock(Subscriber)`, is not reported by this rule.
+A declaration that already has a type, such as `Subscriber subscriber = Mock(Subscriber)`, is not reported by this rule, even though it names the type twice; [SpockUseUntypedMock](#spockuseuntypedmock-rule-disabled) reports it.
 Because CodeNarc runs without a classpath, an argument counts as a class literal when it is a name, optionally qualified or followed by `.class`, that starts with an upper-case letter and contains no underscore; `Mock(SUBSCRIBER_TYPE)` is taken to be a constant and is not reported.
+Because `Spy` and `GroovySpy` also take an instance, their argument is taken to be a constant when its last part is all upper-case, as in `Spy(INSTANCE)`, `Spy(Singleton.INSTANCE)` or `Spy(Color.RED)`, unless it is qualified by a package, as in `Spy(java.net.URL)`.
+So a bare or nested all upper-case type, such as `Spy(URL)` or `Spy(Outer.URL)`, is not reported.
 
 Example of violations:
 
@@ -604,23 +607,24 @@ Example of violations:
 | specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
 
 
-## SpockUseTypedThrown Rule
+## SpockUseTypedThrown Rule (disabled)
 
 *Since CodeNarc 4.1.0*
 
 **NOTE:** This rule is disabled by default (i.e., by setting its *enabled* property to *false*), because it enforces one of two equivalent styles.
-To use it, enable either this rule or [SpockUseUntypedThrown](#spockuseuntypedthrown-rule), but not both.
+To use it, enable either this rule or [SpockUseUntypedThrown](#spockuseuntypedthrown-rule-disabled), but not both.
 
 Spock takes the type of an expected exception either from a class argument, `def e = thrown(IOException)`, or from the declared type of the variable it is assigned to, `IOException e = thrown()`.
 This rule enforces the second, typed form, which gives the IDE and the static type checker the type of the variable.
-This is a code style rule, not a correctness rule: both forms behave the same at runtime, and the rule only makes a code base consistent.
+This is a code style rule, not a correctness rule: both forms expect the same exception, and the rule only makes a code base consistent.
+The only difference is that a typed variable restricts what can later be assigned to it.
 
-This rule conflicts with [SpockUseUntypedThrown](#spockuseuntypedthrown-rule), which enforces the opposite form.
-Enable only one of them: the two rules are exact complements, so a declaration is never reported by both.
+This rule conflicts with [SpockUseUntypedThrown](#spockuseuntypedthrown-rule-disabled), which enforces the opposite form.
+Enable only one of them: the two rules are mutually exclusive, so a declaration is never reported by both.
 
 A declaration is only reported when it is declared without a type (`def`, `var` or a bare `final`) and `thrown()` is called without a receiver and with exactly one class argument.
 A `thrown(IOException)` whose result is not assigned, `notThrown(..)` and `noExceptionThrown()` are not reported, because they have no typed form.
-A declaration that already has a type, such as `IOException e = thrown(IOException)`, is not reported by this rule.
+A declaration that already has a type, such as `IOException e = thrown(IOException)`, is not reported by this rule, even though it names the type twice; [SpockUseUntypedThrown](#spockuseuntypedthrown-rule-disabled) reports it.
 Because CodeNarc runs without a classpath, an argument counts as a class literal when it is a name, optionally qualified or followed by `.class`, that starts with an upper-case letter and contains no underscore; `thrown(EXPECTED_TYPE)` is taken to be a constant and is not reported.
 
 Example of violations:
@@ -645,23 +649,25 @@ Example of violations:
 | specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
 
 
-## SpockUseUntypedMock Rule
+## SpockUseUntypedMock Rule (disabled)
 
 *Since CodeNarc 4.1.0*
 
 **NOTE:** This rule is disabled by default (i.e., by setting its *enabled* property to *false*), because it enforces one of two equivalent styles.
-To use it, enable either this rule or [SpockUseTypedMock](#spockusetypedmock-rule), but not both.
+To use it, enable either this rule or [SpockUseTypedMock](#spockusetypedmock-rule-disabled), but not both.
 
 Spock takes the type of a mock either from a class argument, `def subscriber = Mock(Subscriber)`, or from the declared type of the variable it is assigned to, `Subscriber subscriber = Mock()`.
 This rule enforces the first, untyped form, which keeps the mocked type next to the factory method, where `Mock`, `Stub` and `Spy` read alike.
-This is a code style rule, not a correctness rule: both forms behave the same at runtime, and the rule only makes a code base consistent.
+This is a code style rule, not a correctness rule: both forms create the same mock, and the rule only makes a code base consistent.
+The only difference is that a typed variable restricts what can later be assigned to it.
 It applies to `Mock`, `Stub`, `Spy`, `GroovyMock`, `GroovyStub` and `GroovySpy`, in fields and local variables alike.
 
-This rule conflicts with [SpockUseTypedMock](#spockusetypedmock-rule), which enforces the opposite form.
-Enable only one of them: the two rules are exact complements, so a declaration is never reported by both.
+This rule conflicts with [SpockUseTypedMock](#spockusetypedmock-rule-disabled), which enforces the opposite form.
+Enable only one of them: the two rules are mutually exclusive, so a declaration is never reported by both.
 
 A declaration with a type is reported when the factory method is called without a receiver and either without arguments or with exactly the declared type as its only argument; the latter, such as `Subscriber subscriber = Mock(Subscriber)`, names the type twice.
 A declaration is not reported when rewriting it would change its meaning: when the argument names a different type than the declaration (`Subscriber subscriber = Mock(LoggingSubscriber)`), when the declared type has generics (`List<String> list = Mock()`), when the declared type is `Object`, or when the call has an argument that is not a class literal, such as `Spy(instance)`.
+Because CodeNarc runs without a classpath, types are compared by their simple name, so `a.Subscriber subscriber = Mock(b.Subscriber)` counts as naming the type twice.
 Named arguments such as `name:` or `constructorArgs:` and an initializer closure do not matter, because Spock has an untyped overload for each of them: `Logger logger = Mock { info(_) >> null }` becomes `def logger = Mock(Logger) { info(_) >> null }`.
 
 Example of violations:
@@ -689,22 +695,24 @@ Example of violations:
 | specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
 
 
-## SpockUseUntypedThrown Rule
+## SpockUseUntypedThrown Rule (disabled)
 
 *Since CodeNarc 4.1.0*
 
 **NOTE:** This rule is disabled by default (i.e., by setting its *enabled* property to *false*), because it enforces one of two equivalent styles.
-To use it, enable either this rule or [SpockUseTypedThrown](#spockusetypedthrown-rule), but not both.
+To use it, enable either this rule or [SpockUseTypedThrown](#spockusetypedthrown-rule-disabled), but not both.
 
 Spock takes the type of an expected exception either from a class argument, `def e = thrown(IOException)`, or from the declared type of the variable it is assigned to, `IOException e = thrown()`.
 This rule enforces the first, untyped form, which reads the same as the unassigned `thrown(IOException)`.
-This is a code style rule, not a correctness rule: both forms behave the same at runtime, and the rule only makes a code base consistent.
+This is a code style rule, not a correctness rule: both forms expect the same exception, and the rule only makes a code base consistent.
+The only difference is that a typed variable restricts what can later be assigned to it.
 
-This rule conflicts with [SpockUseTypedThrown](#spockusetypedthrown-rule), which enforces the opposite form.
-Enable only one of them: the two rules are exact complements, so a declaration is never reported by both.
+This rule conflicts with [SpockUseTypedThrown](#spockusetypedthrown-rule-disabled), which enforces the opposite form.
+Enable only one of them: the two rules are mutually exclusive, so a declaration is never reported by both.
 
 A declaration with a type is reported when `thrown()` is called without a receiver and either without arguments or with exactly the declared type as its only argument; the latter, such as `IOException e = thrown(IOException)`, names the type twice.
 A declaration whose argument names a different type than the declaration, such as `IOException e = thrown(FileNotFoundException)`, and a declaration of type `Object` are not reported.
+Because CodeNarc runs without a classpath, types are compared by their simple name, so `a.MyException e = thrown(b.MyException)` counts as naming the type twice.
 
 Example of violations:
 

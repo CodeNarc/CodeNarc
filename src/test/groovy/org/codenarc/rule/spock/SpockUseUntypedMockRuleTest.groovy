@@ -197,6 +197,24 @@ class SpockUseUntypedMockRuleTest extends AbstractRuleTestCase<SpockUseUntypedMo
     }
 
     @Test
+    void multipleVariablesInOneDeclaration_AreEachReported() {
+        final SOURCE = '''
+            class MySpec extends spock.lang.Specification {
+                def "feature"() {
+                    given:
+                    Subscriber a = Mock(), b = Mock()
+
+                    expect:
+                    a
+                }
+            }
+        '''.stripIndent()
+        assertViolations(SOURCE,
+            [line: 5, source: 'Subscriber a = Mock(), b = Mock()', message: message('Subscriber', 'a', 'Mock')],
+            [line: 5, source: 'Subscriber a = Mock(), b = Mock()', message: message('Subscriber', 'b', 'Mock')])
+    }
+
+    @Test
     void onlySpecificationClasses_AreChecked() {
         final SOURCE = '''
             class MyTest {

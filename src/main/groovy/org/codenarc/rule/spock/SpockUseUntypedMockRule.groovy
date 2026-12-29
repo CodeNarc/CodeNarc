@@ -22,7 +22,8 @@ package org.codenarc.rule.spock
  * <code>GroovySpy</code>, in fields and local variables. A declaration that names the type in both places,
  * <code>Foo foo = Mock(Foo)</code>, is reported as well.
  *
- * This is a code style rule, not a correctness rule: both forms behave the same at runtime.
+ * This is a code style rule, not a correctness rule: both forms create the same mock; a typed variable only
+ * additionally restricts later reassignment.
  *
  * This rule is the mirror of {@link SpockUseTypedMockRule}; enable only one of them. See
  * {@link AbstractSpockDeclarationStyleAstVisitor} for which declarations neither rule reports.
@@ -53,6 +54,11 @@ class SpockUseUntypedMockAstVisitor extends AbstractSpockDeclarationStyleAstVisi
     @Override
     protected boolean isAcceptingOptions() {
         true
+    }
+
+    @Override
+    protected List<String> getInstanceAcceptingMethodNames() {
+        SpockUtil.INSTANCE_ACCEPTING_SPY_METHODS
     }
 
     @Override
