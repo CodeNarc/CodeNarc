@@ -325,6 +325,84 @@ with `unroll { ... }` / `runner { rollup ... }` in *SpockConfig.groovy*, which C
 rule there too.
 
 
+## SpockUseAutoCleanup Rule
+
+*Since CodeNarc 4.1.0*
+
+A `cleanup()` or `cleanupSpec()` method that closes a resource held in a field can be replaced by
+Spock's `@AutoCleanup` annotation on that field. Unlike the hand-written fixture method, `@AutoCleanup` is null-safe,
+it still closes the resource when an earlier statement of the cleanup method fails, and it is declared right next to
+the resource.
+
+The annotation calls `close()` by default; the named-method variant `@AutoCleanup("stop")` covers everything else:
+
+```
+    class MySpec extends spock.lang.Specification {
+        @Shared
+        @AutoCleanup("stop")
+        WireMockServer server = new WireMockServer(options().dynamicPort())
+    }
+```
+
+This rule is a heuristic - it recognizes a resource only by the name of the method being called. It reports only on
+positively identified evidence, and stays silent whenever it cannot see the whole picture. In particular it does
+*not* report
+
+* a call on a field that is **not initialized at its declaration** (assigned in `setup()`, or declared `= null`),
+  because the reader cannot verify from the declaration alone that the annotation is equivalent, nor a call on a
+  field that this file does not declare - such as one inherited from a base specification in another file, which
+  CodeNarc cannot resolve,
+* a call on a **local variable** - a local cannot carry an annotation; a `cleanup:` block is the fix there,
+* a call that is not a statement of the cleanup method itself - one guarded by an `if`, wrapped in a `try` or made
+  from inside a closure is conditional or repeated, which `@AutoCleanup` is not,
+* a call on a field that is already annotated with `@AutoCleanup`, or on a `static` field, which is not part of
+  Spock's specification model,
+* a call whose `@Shared`-ness does not match the fixture method: `cleanup()` corresponds to a plain field and
+  `cleanupSpec()` to a `@Shared` field, since `@AutoCleanup` follows the lifecycle of the field it annotates,
+* a call on a field that the cleanup method also **assigns** (`server.stop(); server = null`) - `@AutoCleanup` runs
+  after the cleanup method and would no longer see the resource,
+* a call **with arguments** (`server.stop(true)`) - `@AutoCleanup` can only call a no-argument method,
+* anything inside a `cleanup:` **block** of a feature method - that is a different construct,
+* a cleanup method containing **more than one** close-like call - whatever its receiver or arguments - because
+  `@AutoCleanup` cleans up in reverse field declaration order and the equivalence of the two orders cannot be
+  established automatically. Set `checkMultipleStatements` to `true` to report those as well.
+
+A cleanup method that does other things besides closing - restoring state, deleting a file by path, resetting a
+static, logging - is only reported for its single close-like call, never for the other statements. Note that
+`@AutoCleanup` runs *after* the cleanup method, so review the resulting order before applying the fix.
+
+Example of violations:
+
+```
+    class MySpec extends spock.lang.Specification {
+        WireMockServer server = new WireMockServer(options().dynamicPort())
+        Connection connection
+
+        @Shared
+        Cluster cluster = Cluster.start()
+
+        def setup() {
+            connection = DriverManager.getConnection(url)
+        }
+
+        def cleanup() {
+            server.stop()                 // violation - use @AutoCleanup("stop") on the 'server' field
+        }
+
+        def cleanupSpec() {
+            cluster.close()               // violation - use @AutoCleanup on the 'cluster' field
+        }
+    }
+```
+
+| Property                    | Description            | Default Value    |
+|-----------------------------|------------------------|------------------|
+| closeMethodNames            | Specifies one or more (comma-separated) names of no-argument methods that are considered to close a resource. Setting this property replaces the default list rather than adding to it, so a team adding its own names must repeat the default names it still wants reported. | "close,stop,shutdown,shutdownNow,dispose,destroy,disconnect,release,quit,terminate,delete,deleteDir" |
+| checkMultipleStatements     | If `true`, also reports when the cleanup method contains more than one close-like call, accepting that `@AutoCleanup` cleans up in reverse field declaration order. | `false` |
+| specificationClassNames     | Specifies one or more (comma-separated) class names that should be treated as Spock Specification classes. The class names may optionally contain wildcards (*,?), e.g. "*Spec". | `null` |
+| specificationSuperclassNames| Specifies one or more (comma-separated) class names that should be treated as Spock Specification superclasses. In other words, a class that extends a matching class name is considered a Spock Specification . The class names may optionally contain wildcards (*,?), e.g. "*Spec". | "*Specification" |
+
+
 ## SpockUseCollectionCondition Rule
 
 *Since CodeNarc 4.1.0*
